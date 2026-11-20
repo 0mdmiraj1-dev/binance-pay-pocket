@@ -28,3 +28,6 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+- Payment limits live in src/lib/limits.ts and are enforced server-side in createPayment; never trust client checks.
+- Binance webhook never trusts its payload: it re-queries order status with our signed API call before updating.
