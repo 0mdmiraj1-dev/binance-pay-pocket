@@ -34,6 +34,7 @@ export async function binanceRequest<T = any>(path: string, payload: unknown): P
   const json: any = await res.json().catch(() => ({}));
   if (json.status !== "SUCCESS") {
     console.error("Binance Pay error", res.status, json);
+    if (String(json.code) === "-7130") throw new Error("Ei QR/link Binance-er personal (C2C) QR na — eta dokan ba site-er deposit link. Binance API eta auto pay korte dey na; Binance app-e khule pay korun.");
     throw new Error(`Binance Pay: ${json.errorMessage || json.code || res.status}`);
   }
   return json.data as T;
