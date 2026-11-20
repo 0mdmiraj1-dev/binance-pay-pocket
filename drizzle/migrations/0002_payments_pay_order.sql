@@ -1,0 +1,1 @@
+ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS pay_order_id text, ADD COLUMN IF NOT EXISTS biz_type text;

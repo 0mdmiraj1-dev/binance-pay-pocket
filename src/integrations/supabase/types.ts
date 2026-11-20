@@ -17,6 +17,7 @@ export type Database = {
       payments: {
         Row: {
           amount: number
+          biz_type: string | null
           checkout_url: string | null
           created_at: string
           currency: string
@@ -25,6 +26,7 @@ export type Database = {
           expire_time: number | null
           id: string
           merchant_trade_no: string
+          pay_order_id: string | null
           prepay_id: string | null
           qr_content: string | null
           receiver: string | null
@@ -34,6 +36,7 @@ export type Database = {
         }
         Insert: {
           amount: number
+          biz_type?: string | null
           checkout_url?: string | null
           created_at?: string
           currency?: string
@@ -42,6 +45,7 @@ export type Database = {
           expire_time?: number | null
           id?: string
           merchant_trade_no: string
+          pay_order_id?: string | null
           prepay_id?: string | null
           qr_content?: string | null
           receiver?: string | null
@@ -51,6 +55,7 @@ export type Database = {
         }
         Update: {
           amount?: number
+          biz_type?: string | null
           checkout_url?: string | null
           created_at?: string
           currency?: string
@@ -59,6 +64,7 @@ export type Database = {
           expire_time?: number | null
           id?: string
           merchant_trade_no?: string
+          pay_order_id?: string | null
           prepay_id?: string | null
           qr_content?: string | null
           receiver?: string | null

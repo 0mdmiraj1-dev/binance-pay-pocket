@@ -1,18 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import jsQR from "jsqr";
-import { ImageUp, ExternalLink } from "lucide-react";
+import { ImageUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AppHeader } from "@/components/AppHeader";
 import { LimitBar } from "@/components/LimitBar";
-import { sendPayout } from "@/lib/payments.functions";
+import { previewQr, payQr, refreshPayment } from "@/lib/payments.functions";
 import { summaryQuery } from "@/lib/payments.queries";
-import { parseTarget, type ParsedTarget } from "@/lib/qr-parse";
 import { PER_TRANSACTION_LIMIT } from "@/lib/limits";
 
 export const Route = createFileRoute("/_authenticated/send")({
@@ -40,39 +39,59 @@ async function decodeImage(file: File): Promise<string | null> {
   return jsQR(img.data, img.width, img.height)?.data ?? null;
 }
 
+type Qr = { checkoutId: string; bizType: string; nickname: string; currency: string; amount: number | null; hasPresetAmount: boolean; description: string };
+
 function SendPage() {
   const { data } = useSuspenseQuery(summaryQuery);
   const qc = useQueryClient();
-  const send = useServerFn(sendPayout);
+  const preview = useServerFn(previewQr);
+  const pay = useServerFn(payQr);
+  const refresh = useServerFn(refreshPayment);
   const [raw, setRaw] = useState("");
-  const [target, setTarget] = useState<ParsedTarget | null>(null);
-  const [payId, setPayId] = useState("");
+  const [qr, setQr] = useState<Qr | null>(null);
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<{ id: string; status: string } | null>(null);
 
-  function analyze(v: string) {
-    setRaw(v);
-    const t = v.trim() ? parseTarget(v) : null;
-    setTarget(t);
-    if (t?.kind === "payid") setPayId(t.payId);
+  useEffect(() => {
+    if (!result || result.status !== "PENDING") return;
+    const t = setInterval(async () => {
+      const r = await refresh({ data: { id: result.id } }).catch(() => null);
+      if (r && r.status !== "PENDING") { setResult({ ...result, status: r.status }); qc.invalidateQueries({ queryKey: ["summary"] }); }
+    }, 4000);
+    return () => clearInterval(t);
+  }, [result]);
+
+  async function load(text: string) {
+    const v = text.trim();
+    setRaw(v); setQr(null); setResult(null);
+    if (!v) return;
+    setBusy(true);
+    try {
+      const r = await preview({ data: { rawQr: v } });
+      if ("error" in r && r.error) toast.error(r.error);
+      else if ("qr" in r && r.qr) { setQr(r.qr); setAmount(r.qr.amount != null ? String(r.qr.amount) : ""); }
+    } catch (err) { toast.error((err as Error).message); }
+    finally { setBusy(false); }
   }
 
   async function onFile(f?: File) {
     if (!f) return;
     const txt = await decodeImage(f).catch(() => null);
     if (!txt) { toast.error("QR porte parlam na. Clear chhobi din."); return; }
-    analyze(txt);
+    load(txt);
   }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!confirm(`${payId} ke $${amount} USDT pathaben? Eta ferot ana jabe na.`)) return;
+    if (!qr) return;
+    if (!confirm(`${qr.nickname || "Receiver"} ke ${amount} ${qr.currency} pathaben? Eta ferot ana jabe na.`)) return;
     setBusy(true);
     try {
-      const r = await send({ data: { payId, amount: Number(amount), note } });
+      const r = await pay({ data: { rawQr: raw, amount: Number(amount), currency: qr.currency, note } });
       if ("error" in r && r.error) toast.error(r.error);
-      else { toast.success("Taka pathano hoyeche!"); setAmount(""); setNote(""); }
+      else if ("id" in r && r.id) { setResult({ id: r.id, status: r.status }); setQr(null); setRaw(""); setNote(""); }
       qc.invalidateQueries({ queryKey: ["summary"] });
     } catch (err) { toast.error((err as Error).message); }
     finally { setBusy(false); }
@@ -84,34 +103,34 @@ function SendPage() {
       <LimitBar used={data.sent} label="Aaj pathano" />
 
       <section className="mt-6 grid gap-3 rounded-xl border bg-card p-5">
-        <Label htmlFor="raw">QR ba payment link</Label>
-        <Input id="raw" value={raw} onChange={(e) => analyze(e.target.value)} placeholder="Link paste korun ba Pay ID likhun" />
+        <Label htmlFor="raw">Binance QR ba payment link</Label>
+        <Input id="raw" value={raw} onChange={(e) => setRaw(e.target.value)} onBlur={(e) => e.target.value.trim() && !qr && load(e.target.value)} placeholder="Link paste korun" />
         <Button variant="secondary" asChild>
           <label className="cursor-pointer"><ImageUp className="h-4 w-4" />QR chhobi upload / scan
-            <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
+            <input type="file" accept="image/*" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
           </label>
         </Button>
-
-        {target?.kind === "merchant" && (
-          <div className="rounded-lg bg-accent p-3 text-sm">
-            Eta dokaner checkout link. Binance eta API diye auto pay korte dey na — Binance app-e khule confirm korun.
-            <Button asChild className="mt-3 w-full"><a href={target.url} target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" />Binance-e khulun</a></Button>
-          </div>
-        )}
-        {target?.kind === "personal_link" && (
-          <p className="rounded-lg bg-accent p-3 text-sm">Link theke Pay ID paoa gelo na. Nicher box-e receiver-er Binance Pay ID likhun.</p>
-        )}
-        {target?.kind === "unknown" && <p className="text-sm text-destructive">Ei link chinte parlam na.</p>}
+        {busy && !qr && <p className="text-sm text-muted-foreground">Binance theke details anchi...</p>}
       </section>
 
-      {target && target.kind !== "merchant" && target.kind !== "unknown" && (
+      {result && (
+        <section className="mt-4 rounded-xl border bg-card p-5 text-center">
+          <p className="text-sm text-muted-foreground">Payment status</p>
+          <p className="mt-1 text-2xl font-semibold">{result.status === "PAID" ? "Pathano hoyeche ✓" : result.status === "FAILED" ? "Failed" : "Processing..."}</p>
+        </section>
+      )}
+
+      {qr && (
         <form onSubmit={submit} className="mt-4 grid gap-4 rounded-xl border bg-card p-5">
-          <div className="grid gap-2"><Label htmlFor="pid">Receiver Pay ID</Label>
-            <Input id="pid" inputMode="numeric" pattern="\d{6,12}" required value={payId} onChange={(e) => setPayId(e.target.value)} className="font-mono" /></div>
-          <div className="grid gap-2"><Label htmlFor="amt">Amount (USDT)</Label>
-            <Input id="amt" type="number" inputMode="decimal" step="0.01" min="0.01" max={PER_TRANSACTION_LIMIT} required value={amount} onChange={(e) => setAmount(e.target.value)} className="h-14 font-mono text-2xl" placeholder="0.00" /></div>
+          <div className="rounded-lg bg-accent p-3 text-sm">
+            <p className="text-muted-foreground">Receiver</p>
+            <p className="text-lg font-semibold">{qr.nickname || "Unknown"}</p>
+            {qr.description && <p className="text-muted-foreground">{qr.description}</p>}
+          </div>
+          <div className="grid gap-2"><Label htmlFor="amt">Amount ({qr.currency})</Label>
+            <Input id="amt" type="number" inputMode="decimal" step="0.01" min="0.01" max={PER_TRANSACTION_LIMIT} required readOnly={qr.hasPresetAmount} value={amount} onChange={(e) => setAmount(e.target.value)} className="h-14 font-mono text-2xl" placeholder="0.00" /></div>
           <div className="grid gap-2"><Label htmlFor="n">Note</Label><Input id="n" maxLength={60} value={note} onChange={(e) => setNote(e.target.value)} /></div>
-          <Button type="submit" size="lg" className="h-12" disabled={busy}>{busy ? "Pathacchi..." : "Send"}</Button>
+          <Button type="submit" size="lg" className="h-12" disabled={busy}>{busy ? "Pathacchi..." : "Confirm & Pay"}</Button>
         </form>
       )}
     </main>

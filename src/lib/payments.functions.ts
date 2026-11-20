@@ -2,7 +2,12 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { ACTIVE_STATUSES, checkLimits, startOfUtcDay } from "./limits";
-import { binanceRequest, queryOrderStatus } from "./binance.server";
+import { binanceRequest, queryOrderStatus, parseQr, confirmQrPayment, queryQrPayment } from "./binance.server";
+
+const USD_CURRENCIES = ["USDT", "USDC", "FDUSD", "USD"];
+const DONE_OK = ["SUCCESS", "PAID", "COMPLETED"];
+const DONE_FAIL = ["FAILED", "FAIL", "CLOSED", "CANCELED", "CANCELLED", "EXPIRED"];
+function normStatus(s: string) { const u = s.toUpperCase(); return DONE_OK.includes(u) ? "PAID" : DONE_FAIL.includes(u) ? "FAILED" : "PENDING"; }
 
 async function usedToday(supabase: any, userId: string, direction: "receive" | "send") {
   const { data, error } = await supabase
@@ -80,7 +85,14 @@ export const refreshPayment = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: row } = await context.supabase.from("payments").select("*").eq("id", data.id).single();
     if (!row) return { status: "UNKNOWN" };
-    if (row.direction === "send") return { status: row.status };
+    if (row.direction === "send") {
+      if (row.status !== "PENDING" || !row.pay_order_id) return { status: row.status };
+      try {
+        const status = normStatus(await queryQrPayment(row.pay_order_id, row.biz_type));
+        if (status !== row.status) await context.supabase.from("payments").update({ status, updated_at: new Date().toISOString() }).eq("id", row.id);
+        return { status };
+      } catch { return { status: row.status }; }
+    }
     if (!["INITIAL", "PENDING"].includes(row.status)) return { status: row.status };
     try {
       const status = await queryOrderStatus(row.merchant_trade_no);
@@ -93,36 +105,41 @@ export const refreshPayment = createServerFn({ method: "POST" })
     }
   });
 
-export const sendPayout = createServerFn({ method: "POST" })
+export const previewQr = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d) => z.object({ rawQr: z.string().trim().min(4).max(2000) }).parse(d))
+  .handler(async ({ data }) => {
+    try { return { qr: await parseQr(data.rawQr) }; }
+    catch (e) { return { error: (e as Error).message }; }
+  });
+
+export const payQr = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) =>
-    z.object({ payId: z.string().regex(/^\d{6,12}$/), amount: z.number().positive().max(1000), note: z.string().trim().max(60) }).parse(d),
+    z.object({ rawQr: z.string().trim().min(4).max(2000), amount: z.number().positive().max(1000), currency: z.string().trim().min(2).max(10), note: z.string().trim().max(60) }).parse(d),
   )
   .handler(async ({ data, context }) => {
     const amount = Math.round(data.amount * 100) / 100;
+    const currency = data.currency.toUpperCase();
+    if (!USD_CURRENCIES.includes(currency)) return { error: `Shudhu USDT/USDC payment kora jabe (limit thik rakhar jonno). Ei QR chaiche ${currency}.` };
     const sent = await usedToday(context.supabase, context.userId, "send");
     const err = checkLimits(amount, sent);
     if (err) return { error: err };
-    const requestId = `S${Date.now()}${Math.floor(Math.random() * 1e6)}`;
+    // Re-parse on server so checkoutId/bizType come from Binance, not the client.
+    let qr;
+    try { qr = await parseQr(data.rawQr); } catch (e) { return { error: (e as Error).message }; }
+    if (qr.hasPresetAmount && qr.amount != null && Math.abs(qr.amount - amount) > 0.001) return { error: "Amount QR-er sathe milche na." };
+    const ref = `Q${Date.now()}${Math.floor(Math.random() * 1e6)}`;
     const { data: row, error } = await context.supabase
       .from("payments")
-      .insert({ user_id: context.userId, merchant_trade_no: requestId, amount, description: data.note || "Send", status: "PENDING", direction: "send", receiver: data.payId })
+      .insert({ user_id: context.userId, merchant_trade_no: ref, amount, currency, description: data.note || qr.description || "Send", status: "PENDING", direction: "send", receiver: qr.nickname || null, biz_type: qr.bizType })
       .select().single();
     if (error) return { error: error.message };
     try {
-      await binanceRequest("/binancepay/openapi/payout/transfer", {
-        requestId,
-        batchName: "PayLink send",
-        currency: "USDT",
-        totalAmount: amount,
-        totalNumber: 1,
-        bizScene: "MERCHANT_PAYMENT",
-        transferDetailList: [
-          { merchantSendId: requestId, transferAmount: amount, receiveType: "PAY_ID", transferMethod: "FUNDING_WALLET", receiver: data.payId, remark: data.note || "PayLink" },
-        ],
-      });
-      await context.supabase.from("payments").update({ status: "PAID", updated_at: new Date().toISOString() }).eq("id", row.id);
-      return { ok: true };
+      const r = await confirmQrPayment({ checkoutId: qr.checkoutId, bizType: qr.bizType, currency, amount });
+      const status = normStatus(r.status);
+      await context.supabase.from("payments").update({ pay_order_id: r.payOrderId, status, updated_at: new Date().toISOString() }).eq("id", row.id);
+      return { ok: true, id: row.id, status };
     } catch (e) {
       await context.supabase.from("payments").update({ status: "FAILED", updated_at: new Date().toISOString() }).eq("id", row.id);
       return { error: (e as Error).message };

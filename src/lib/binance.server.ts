@@ -43,3 +43,28 @@ export async function queryOrderStatus(merchantTradeNo: string): Promise<string>
   const data = await binanceRequest<{ status: string }>("/binancepay/openapi/v2/order/query", { merchantTradeNo });
   return data.status;
 }
+
+export type ParsedQr = {
+  checkoutId: string; bizType: string; nickname: string; currency: string;
+  currencyFixed: boolean; amount: number | null; hasPresetAmount: boolean; description: string;
+};
+
+export async function parseQr(rawQr: string): Promise<ParsedQr> {
+  const d: any = await binanceRequest("/binancepay/openapi/user/c2c/parseQr", { rawQr });
+  return {
+    checkoutId: String(d?.checkoutId ?? ""), bizType: String(d?.bizType || "C2C_QR_CODE"),
+    nickname: String(d?.nickname ?? ""), currency: String(d?.currency || "USDT"),
+    currencyFixed: !!d?.currencyFixed, amount: d?.amount != null ? Number(d.amount) : null,
+    hasPresetAmount: !!d?.hasPresetAmount, description: String(d?.description ?? ""),
+  };
+}
+
+export async function confirmQrPayment(p: { checkoutId: string; bizType: string; currency: string; amount: number }) {
+  const d: any = await binanceRequest("/binancepay/openapi/user/c2c/confirmPayment", p);
+  return { payOrderId: String(d?.payOrderId ?? ""), status: String(d?.status ?? "PROCESSING") };
+}
+
+export async function queryQrPayment(payOrderId: string, bizType?: string | null) {
+  const d: any = await binanceRequest("/binancepay/openapi/user/c2c/queryPaymentStatus", { payOrderId, ...(bizType ? { bizType } : {}) });
+  return String(d?.status ?? "PROCESSING");
+}
