@@ -21,11 +21,13 @@ export type Database = {
           created_at: string
           currency: string
           description: string
+          direction: string
           expire_time: number | null
           id: string
           merchant_trade_no: string
           prepay_id: string | null
           qr_content: string | null
+          receiver: string | null
           status: string
           updated_at: string
           user_id: string
@@ -36,11 +38,13 @@ export type Database = {
           created_at?: string
           currency?: string
           description?: string
+          direction?: string
           expire_time?: number | null
           id?: string
           merchant_trade_no: string
           prepay_id?: string | null
           qr_content?: string | null
+          receiver?: string | null
           status?: string
           updated_at?: string
           user_id: string
@@ -51,11 +55,13 @@ export type Database = {
           created_at?: string
           currency?: string
           description?: string
+          direction?: string
           expire_time?: number | null
           id?: string
           merchant_trade_no?: string
           prepay_id?: string | null
           qr_content?: string | null
+          receiver?: string | null
           status?: string
           updated_at?: string
           user_id?: string

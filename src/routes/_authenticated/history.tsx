@@ -25,14 +25,14 @@ function HistoryPage() {
   return (
     <main className="mx-auto max-w-md px-5 pb-16">
       <AppHeader />
-      <LimitBar used={data.used} />
+      <div className="grid gap-2"><LimitBar used={data.used} label="Aaj receive" /><LimitBar used={data.sent} label="Aaj send" /></div>
       <ul className="mt-6 grid gap-2">
         {data.payments.length === 0 && <li className="text-center text-sm text-muted-foreground">Ekhono kono payment nai</li>}
         {data.payments.map((p: any) => (
           <li key={p.id} className="flex items-center justify-between rounded-lg border bg-card px-4 py-3">
             <div>
-              <p className="font-mono font-bold">${Number(p.amount).toFixed(2)}</p>
-              <p className="text-xs text-muted-foreground">{p.description} · {new Date(p.created_at).toLocaleString()}</p>
+              <p className="font-mono font-bold">{p.direction === "send" ? "↑ -" : "↓ +"}${Number(p.amount).toFixed(2)}</p>
+              <p className="text-xs text-muted-foreground">{p.description}{p.receiver ? ` → ${p.receiver}` : ""} · {new Date(p.created_at).toLocaleString()}</p>
             </div>
             <StatusBadge status={p.status} />
           </li>

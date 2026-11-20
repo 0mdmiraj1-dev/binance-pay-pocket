@@ -14,6 +14,7 @@ import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/
 import { Route as AuthRouteImport } from './routes/auth'
 import { Route as AuthenticatedHistoryRouteImport } from './routes/_authenticated/history'
 import { Route as AuthenticatedPayRouteImport } from './routes/_authenticated/pay'
+import { Route as AuthenticatedSendRouteImport } from './routes/_authenticated/send'
 import { Route as ApiPublicBinanceWebhookRouteImport } from './routes/api/public/binance-webhook'
 
 const IndexRoute = IndexRouteImport.update({
@@ -40,6 +41,11 @@ const AuthenticatedPayRoute = AuthenticatedPayRouteImport.update({
   path: '/pay',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedSendRoute = AuthenticatedSendRouteImport.update({
+  id: '/send',
+  path: '/send',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const ApiPublicBinanceWebhookRoute = ApiPublicBinanceWebhookRouteImport.update({
   id: '/api/public/binance-webhook',
   path: '/api/public/binance-webhook',
@@ -51,6 +57,7 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/history': typeof AuthenticatedHistoryRoute
   '/pay': typeof AuthenticatedPayRoute
+  '/send': typeof AuthenticatedSendRoute
   '/api/public/binance-webhook': typeof ApiPublicBinanceWebhookRoute
 }
 export interface FileRoutesByTo {
@@ -58,6 +65,7 @@ export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
   '/history': typeof AuthenticatedHistoryRoute
   '/pay': typeof AuthenticatedPayRoute
+  '/send': typeof AuthenticatedSendRoute
   '/api/public/binance-webhook': typeof ApiPublicBinanceWebhookRoute
 }
 export interface FileRoutesById {
@@ -67,13 +75,26 @@ export interface FileRoutesById {
   '/auth': typeof AuthRoute
   '/_authenticated/history': typeof AuthenticatedHistoryRoute
   '/_authenticated/pay': typeof AuthenticatedPayRoute
+  '/_authenticated/send': typeof AuthenticatedSendRoute
   '/api/public/binance-webhook': typeof ApiPublicBinanceWebhookRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth' | '/history' | '/pay' | '/api/public/binance-webhook'
+  fullPaths:
+    | '/'
+    | '/auth'
+    | '/history'
+    | '/pay'
+    | '/send'
+    | '/api/public/binance-webhook'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/history' | '/pay' | '/api/public/binance-webhook'
+  to:
+    | '/'
+    | '/auth'
+    | '/history'
+    | '/pay'
+    | '/send'
+    | '/api/public/binance-webhook'
   id:
     | '__root__'
     | '/'
@@ -81,6 +102,7 @@ export interface FileRouteTypes {
     | '/auth'
     | '/_authenticated/history'
     | '/_authenticated/pay'
+    | '/_authenticated/send'
     | '/api/public/binance-webhook'
   fileRoutesById: FileRoutesById
 }
@@ -128,6 +150,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPayRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/send': {
+      id: '/_authenticated/send'
+      path: '/send'
+      fullPath: '/send'
+      preLoaderRoute: typeof AuthenticatedSendRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/api/public/binance-webhook': {
       id: '/api/public/binance-webhook'
       path: '/api/public/binance-webhook'
@@ -141,11 +170,13 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedHistoryRoute: typeof AuthenticatedHistoryRoute
   AuthenticatedPayRoute: typeof AuthenticatedPayRoute
+  AuthenticatedSendRoute: typeof AuthenticatedSendRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedHistoryRoute: AuthenticatedHistoryRoute,
   AuthenticatedPayRoute: AuthenticatedPayRoute,
+  AuthenticatedSendRoute: AuthenticatedSendRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
