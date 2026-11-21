@@ -12,7 +12,22 @@ async function hmacSha512Hex(secret: string, msg: string) {
   return Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
 }
 
+export class RegionBlockedError extends Error {
+  constructor() { super("Binance ekhon server-ke block korche. 1 minute por abar try korun."); }
+}
+
 export async function binanceRequest<T = any>(path: string, payload: unknown): Promise<T> {
+  for (let i = 0; i < 3; i++) {
+    try { return await binanceOnce<T>(path, payload); }
+    catch (e) {
+      if (!(e instanceof RegionBlockedError) || i === 2) throw e;
+      await new Promise((r) => setTimeout(r, 400 * (i + 1)));
+    }
+  }
+  throw new RegionBlockedError();
+}
+
+async function binanceOnce<T>(path: string, payload: unknown): Promise<T> {
   const apiKey = process.env["BINANCE_PAY_API_KEY"];
   const secret = process.env["BINANCE_PAY_SECRET_KEY"];
   if (!apiKey || !secret) throw new Error("Binance Pay keys are not configured");
@@ -31,6 +46,7 @@ export async function binanceRequest<T = any>(path: string, payload: unknown): P
     },
     body,
   });
+  if (res.status === 451) throw new RegionBlockedError();
   const json: any = await res.json().catch(() => ({}));
   if (json.status !== "SUCCESS") {
     console.error("Binance Pay error", res.status, json);

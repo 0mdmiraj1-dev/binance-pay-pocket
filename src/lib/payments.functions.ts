@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { ACTIVE_STATUSES, checkLimits, startOfUtcDay } from "./limits";
-import { binanceRequest, queryOrderStatus, parseQr, confirmQrPayment, queryQrPayment } from "./binance.server";
+import { binanceRequest, queryOrderStatus, parseQr, confirmQrPayment, queryQrPayment, RegionBlockedError } from "./binance.server";
 
 const USD_CURRENCIES = ["USDT", "USDC", "FDUSD", "USD"];
 const DONE_OK = ["SUCCESS", "PAID", "COMPLETED"];
@@ -141,6 +141,10 @@ export const payQr = createServerFn({ method: "POST" })
       await context.supabase.from("payments").update({ pay_order_id: r.payOrderId, status, updated_at: new Date().toISOString() }).eq("id", row.id);
       return { ok: true, id: row.id, status };
     } catch (e) {
+      if (e instanceof RegionBlockedError) {
+        await context.supabase.from("payments").delete().eq("id", row.id);
+        return { error: e.message };
+      }
       await context.supabase.from("payments").update({ status: "FAILED", updated_at: new Date().toISOString() }).eq("id", row.id);
       return { error: (e as Error).message };
     }
