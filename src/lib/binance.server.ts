@@ -13,12 +13,14 @@ async function hmacSha512Hex(secret: string, msg: string) {
 }
 
 export class RegionBlockedError extends Error {
-  constructor() { super("Binance ekhon server-ke block korche. 1 minute por abar try korun."); }
+  constructor() { super("Binance is temporarily blocking the server (451). Please try again in a minute."); }
 }
 
-export async function binanceRequest<T = any>(path: string, payload: unknown): Promise<T> {
+export type Creds = { apiKey: string; secret: string };
+
+export async function binanceRequest<T = any>(path: string, payload: unknown, creds?: Creds): Promise<T> {
   for (let i = 0; i < 3; i++) {
-    try { return await binanceOnce<T>(path, payload); }
+    try { return await binanceOnce<T>(path, payload, creds); }
     catch (e) {
       if (!(e instanceof RegionBlockedError) || i === 2) throw e;
       await new Promise((r) => setTimeout(r, 400 * (i + 1)));
@@ -27,9 +29,9 @@ export async function binanceRequest<T = any>(path: string, payload: unknown): P
   throw new RegionBlockedError();
 }
 
-async function binanceOnce<T>(path: string, payload: unknown): Promise<T> {
-  const apiKey = process.env["BINANCE_PAY_API_KEY"];
-  const secret = process.env["BINANCE_PAY_SECRET_KEY"];
+async function binanceOnce<T>(path: string, payload: unknown, creds?: Creds): Promise<T> {
+  const apiKey = creds?.apiKey ?? process.env["BINANCE_PAY_API_KEY"];
+  const secret = creds?.secret ?? process.env["BINANCE_PAY_SECRET_KEY"];
   if (!apiKey || !secret) throw new Error("Binance Pay keys are not configured");
   const body = JSON.stringify(payload);
   const ts = Date.now().toString();
@@ -50,14 +52,14 @@ async function binanceOnce<T>(path: string, payload: unknown): Promise<T> {
   const json: any = await res.json().catch(() => ({}));
   if (json.status !== "SUCCESS") {
     console.error("Binance Pay error", res.status, json);
-    if (String(json.code) === "-7130") throw new Error("Ei QR/link Binance-er personal (C2C) QR na — eta dokan ba site-er deposit link. Binance API eta auto pay korte dey na; Binance app-e khule pay korun.");
+    if (String(json.code) === "-7130") throw new Error("This is not a personal Binance Pay QR — it is a merchant/deposit link. The API cannot auto-pay it; open it in the Binance app instead.");
     throw new Error(`Binance Pay: ${json.errorMessage || json.code || res.status}`);
   }
   return json.data as T;
 }
 
-export async function queryOrderStatus(merchantTradeNo: string): Promise<string> {
-  const data = await binanceRequest<{ status: string }>("/binancepay/openapi/v2/order/query", { merchantTradeNo });
+export async function queryOrderStatus(merchantTradeNo: string, creds?: Creds): Promise<string> {
+  const data = await binanceRequest<{ status: string }>("/binancepay/openapi/v2/order/query", { merchantTradeNo }, creds);
   return data.status;
 }
 
@@ -66,8 +68,8 @@ export type ParsedQr = {
   currencyFixed: boolean; amount: number | null; hasPresetAmount: boolean; description: string;
 };
 
-export async function parseQr(rawQr: string): Promise<ParsedQr> {
-  const d: any = await binanceRequest("/binancepay/openapi/user/c2c/parseQr", { rawQr });
+export async function parseQr(rawQr: string, creds?: Creds): Promise<ParsedQr> {
+  const d: any = await binanceRequest("/binancepay/openapi/user/c2c/parseQr", { rawQr }, creds);
   return {
     checkoutId: String(d?.checkoutId ?? ""), bizType: String(d?.bizType || "C2C_QR_CODE"),
     nickname: String(d?.nickname ?? ""), currency: String(d?.currency || "USDT"),
@@ -76,12 +78,20 @@ export async function parseQr(rawQr: string): Promise<ParsedQr> {
   };
 }
 
-export async function confirmQrPayment(p: { checkoutId: string; bizType: string; currency: string; amount: number }) {
-  const d: any = await binanceRequest("/binancepay/openapi/user/c2c/confirmPayment", p);
+export async function confirmQrPayment(p: { checkoutId: string; bizType: string; currency: string; amount: number }, creds?: Creds) {
+  const d: any = await binanceRequest("/binancepay/openapi/user/c2c/confirmPayment", p, creds);
   return { payOrderId: String(d?.payOrderId ?? ""), status: String(d?.status ?? "PROCESSING") };
 }
 
-export async function queryQrPayment(payOrderId: string, bizType?: string | null) {
-  const d: any = await binanceRequest("/binancepay/openapi/user/c2c/queryPaymentStatus", { payOrderId, ...(bizType ? { bizType } : {}) });
+export async function queryQrPayment(payOrderId: string, bizType?: string | null, creds?: Creds) {
+  const d: any = await binanceRequest("/binancepay/openapi/user/c2c/queryPaymentStatus", { payOrderId, ...(bizType ? { bizType } : {}) }, creds);
   return String(d?.status ?? "PROCESSING");
+}
+
+export type BalanceRow = { asset: string; free: number; locked: number };
+export async function getWalletBalance(wallet: "FUNDING_WALLET" | "SPOT_WALLET", creds?: Creds): Promise<BalanceRow[]> {
+  const d: any = await binanceRequest("/binancepay/openapi/v2/balance", { wallet }, creds);
+  const list: any[] = Array.isArray(d) ? d : Array.isArray(d?.balance) ? d.balance : d ? [d] : [];
+  return list.map((b) => ({ asset: String(b.asset ?? b.currency ?? "?"), free: Number(b.free ?? b.available ?? b.balance ?? 0), locked: Number(b.locked ?? b.freeze ?? 0) }))
+    .filter((b) => b.free + b.locked > 0);
 }

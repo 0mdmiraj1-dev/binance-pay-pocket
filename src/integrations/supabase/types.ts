@@ -14,6 +14,39 @@ export type Database = {
   }
   public: {
     Tables: {
+      binance_settings: {
+        Row: {
+          api_key_enc: string | null
+          binance_id: string | null
+          personal_link: string | null
+          secret_enc: string | null
+          updated_at: string
+          usdt_address: string | null
+          usdt_network: string | null
+          user_id: string
+        }
+        Insert: {
+          api_key_enc?: string | null
+          binance_id?: string | null
+          personal_link?: string | null
+          secret_enc?: string | null
+          updated_at?: string
+          usdt_address?: string | null
+          usdt_network?: string | null
+          user_id: string
+        }
+        Update: {
+          api_key_enc?: string | null
+          binance_id?: string | null
+          personal_link?: string | null
+          secret_enc?: string | null
+          updated_at?: string
+          usdt_address?: string | null
+          usdt_network?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       payments: {
         Row: {
           amount: number

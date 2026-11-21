@@ -8,7 +8,7 @@ import { ImageUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { AppHeader } from "@/components/AppHeader";
+import { AppHeader, RiskFooter } from "@/components/AppHeader";
 import { LimitBar } from "@/components/LimitBar";
 import { previewQr, payQr, refreshPayment } from "@/lib/payments.functions";
 import { summaryQuery } from "@/lib/payments.queries";
@@ -18,9 +18,9 @@ export const Route = createFileRoute("/_authenticated/send")({
   head: () => ({
     meta: [
       { title: "Send — PayLink" },
-      { name: "description", content: "QR ba link diye apnar Binance theke payment pathan." },
+      { name: "description", content: "Pay any personal Binance Pay QR or link from your wallet." },
       { property: "og:title", content: "Send — PayLink" },
-      { property: "og:description", content: "QR ba link diye apnar Binance theke payment pathan." },
+      { property: "og:description", content: "Pay any personal Binance Pay QR or link from your wallet." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -79,14 +79,14 @@ function SendPage() {
   async function onFile(f?: File) {
     if (!f) return;
     const txt = await decodeImage(f).catch(() => null);
-    if (!txt) { toast.error("QR porte parlam na. Clear chhobi din."); return; }
+    if (!txt) { toast.error("Could not read the QR. Try a clearer image."); return; }
     load(txt);
   }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!qr) return;
-    if (!confirm(`${qr.nickname || "Receiver"} ke ${amount} ${qr.currency} pathaben? Eta ferot ana jabe na.`)) return;
+    if (!confirm(`Send ${amount} ${qr.currency} to ${qr.nickname || "receiver"}? This cannot be reversed.`)) return;
     setBusy(true);
     try {
       const r = await pay({ data: { rawQr: raw, amount: Number(amount), currency: qr.currency, note } });
@@ -98,30 +98,30 @@ function SendPage() {
   }
 
   return (
-    <main className="mx-auto max-w-md px-5 pb-16">
-      <AppHeader />
-      <LimitBar used={data.sent} label="Aaj pathano" />
+    <main className="mx-auto max-w-md px-5 pb-28">
+      <AppHeader title="Send" />
+      <LimitBar used={data.sent} label="Sent today" />
 
-      <section className="mt-6 grid gap-3 rounded-xl border bg-card p-5">
-        <Label htmlFor="raw">Binance QR ba payment link</Label>
-        <Input id="raw" value={raw} onChange={(e) => setRaw(e.target.value)} onBlur={(e) => e.target.value.trim() && !qr && load(e.target.value)} placeholder="Link paste korun" />
+      <section className="mt-6 grid gap-3 rounded-2xl bg-card p-5">
+        <Label htmlFor="raw">Binance Pay QR or link</Label>
+        <Input id="raw" value={raw} onChange={(e) => setRaw(e.target.value)} onBlur={(e) => e.target.value.trim() && !qr && load(e.target.value)} placeholder="Paste a payment link" />
         <Button variant="secondary" asChild>
-          <label className="cursor-pointer"><ImageUp className="h-4 w-4" />QR chhobi upload / scan
+          <label className="cursor-pointer"><ImageUp className="h-4 w-4" />Upload / scan QR image
             <input type="file" accept="image/*" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
           </label>
         </Button>
-        {busy && !qr && <p className="text-sm text-muted-foreground">Binance theke details anchi...</p>}
+        {busy && !qr && <p className="text-sm text-muted-foreground">Fetching details from Binance…</p>}
       </section>
 
       {result && (
-        <section className="mt-4 rounded-xl border bg-card p-5 text-center">
+        <section className="mt-4 rounded-2xl bg-card p-5 text-center">
           <p className="text-sm text-muted-foreground">Payment status</p>
-          <p className="mt-1 text-2xl font-semibold">{result.status === "PAID" ? "Pathano hoyeche ✓" : result.status === "FAILED" ? "Failed" : "Processing..."}</p>
+          <p className="mt-1 text-2xl font-semibold">{result.status === "PAID" ? "Sent successfully ✓" : result.status === "FAILED" ? "Failed" : "Processing..."}</p>
         </section>
       )}
 
       {qr && (
-        <form onSubmit={submit} className="mt-4 grid gap-4 rounded-xl border bg-card p-5">
+        <form onSubmit={submit} className="mt-4 grid gap-4 rounded-2xl bg-card p-5">
           <div className="rounded-lg bg-accent p-3 text-sm">
             <p className="text-muted-foreground">Receiver</p>
             <p className="text-lg font-semibold">{qr.nickname || "Unknown"}</p>
@@ -130,9 +130,10 @@ function SendPage() {
           <div className="grid gap-2"><Label htmlFor="amt">Amount ({qr.currency})</Label>
             <Input id="amt" type="number" inputMode="decimal" step="0.01" min="0.01" max={PER_TRANSACTION_LIMIT} required readOnly={qr.hasPresetAmount} value={amount} onChange={(e) => setAmount(e.target.value)} className="h-14 font-mono text-2xl" placeholder="0.00" /></div>
           <div className="grid gap-2"><Label htmlFor="n">Note</Label><Input id="n" maxLength={60} value={note} onChange={(e) => setNote(e.target.value)} /></div>
-          <Button type="submit" size="lg" className="h-12" disabled={busy}>{busy ? "Pathacchi..." : "Confirm & Pay"}</Button>
+          <Button type="submit" size="lg" className="h-12" disabled={busy}>{busy ? "Sending…" : "Confirm & Pay"}</Button>
         </form>
       )}
+      <RiskFooter />
     </main>
   );
 }

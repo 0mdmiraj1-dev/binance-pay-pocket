@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { ACTIVE_STATUSES, checkLimits, startOfUtcDay } from "./limits";
 import { binanceRequest, queryOrderStatus, parseQr, confirmQrPayment, queryQrPayment, RegionBlockedError } from "./binance.server";
+import { loadCreds } from "./settings.server";
 
 const USD_CURRENCIES = ["USDT", "USDC", "FDUSD", "USD"];
 const DONE_OK = ["SUCCESS", "PAID", "COMPLETED"];
@@ -48,6 +49,7 @@ export const createPayment = createServerFn({ method: "POST" })
     const merchantTradeNo = `P${Date.now()}${Math.floor(Math.random() * 1e6)}`;
     const desc = data.description || "Payment";
     let order: any;
+    const creds = await loadCreds(context.userId);
     try {
       order = await binanceRequest("/binancepay/openapi/v3/order", {
         env: { terminalType: "WEB" },
@@ -56,7 +58,7 @@ export const createPayment = createServerFn({ method: "POST" })
         currency: "USDT",
         description: desc,
         goodsDetails: [{ goodsType: "02", goodsCategory: "Z000", referenceGoodsId: merchantTradeNo, goodsName: desc }],
-      });
+      }, creds);
     } catch (e) {
       return { error: (e as Error).message };
     }
@@ -85,17 +87,18 @@ export const refreshPayment = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: row } = await context.supabase.from("payments").select("*").eq("id", data.id).single();
     if (!row) return { status: "UNKNOWN" };
+    const creds = await loadCreds(context.userId);
     if (row.direction === "send") {
       if (row.status !== "PENDING" || !row.pay_order_id) return { status: row.status };
       try {
-        const status = normStatus(await queryQrPayment(row.pay_order_id, row.biz_type));
+        const status = normStatus(await queryQrPayment(row.pay_order_id, row.biz_type, creds));
         if (status !== row.status) await context.supabase.from("payments").update({ status, updated_at: new Date().toISOString() }).eq("id", row.id);
         return { status };
       } catch { return { status: row.status }; }
     }
     if (!["INITIAL", "PENDING"].includes(row.status)) return { status: row.status };
     try {
-      const status = await queryOrderStatus(row.merchant_trade_no);
+      const status = await queryOrderStatus(row.merchant_trade_no, creds);
       if (status !== row.status) {
         await context.supabase.from("payments").update({ status, updated_at: new Date().toISOString() }).eq("id", row.id);
       }
@@ -108,8 +111,8 @@ export const refreshPayment = createServerFn({ method: "POST" })
 export const previewQr = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d) => z.object({ rawQr: z.string().trim().min(4).max(2000) }).parse(d))
-  .handler(async ({ data }) => {
-    try { return { qr: await parseQr(data.rawQr) }; }
+  .handler(async ({ data, context }) => {
+    try { return { qr: await parseQr(data.rawQr, await loadCreds(context.userId)) }; }
     catch (e) { return { error: (e as Error).message }; }
   });
 
@@ -121,14 +124,15 @@ export const payQr = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const amount = Math.round(data.amount * 100) / 100;
     const currency = data.currency.toUpperCase();
-    if (!USD_CURRENCIES.includes(currency)) return { error: `Shudhu USDT/USDC payment kora jabe (limit thik rakhar jonno). Ei QR chaiche ${currency}.` };
+    if (!USD_CURRENCIES.includes(currency)) return { error: `Only USD stablecoins (USDT/USDC) are supported so limits stay accurate. This QR requests ${currency}.` };
     const sent = await usedToday(context.supabase, context.userId, "send");
     const err = checkLimits(amount, sent);
     if (err) return { error: err };
     // Re-parse on server so checkoutId/bizType come from Binance, not the client.
+    const creds = await loadCreds(context.userId);
     let qr;
-    try { qr = await parseQr(data.rawQr); } catch (e) { return { error: (e as Error).message }; }
-    if (qr.hasPresetAmount && qr.amount != null && Math.abs(qr.amount - amount) > 0.001) return { error: "Amount QR-er sathe milche na." };
+    try { qr = await parseQr(data.rawQr, creds); } catch (e) { return { error: (e as Error).message }; }
+    if (qr.hasPresetAmount && qr.amount != null && Math.abs(qr.amount - amount) > 0.001) return { error: "Amount does not match the QR preset amount." };
     const ref = `Q${Date.now()}${Math.floor(Math.random() * 1e6)}`;
     const { data: row, error } = await context.supabase
       .from("payments")
@@ -136,7 +140,7 @@ export const payQr = createServerFn({ method: "POST" })
       .select().single();
     if (error) return { error: error.message };
     try {
-      const r = await confirmQrPayment({ checkoutId: qr.checkoutId, bizType: qr.bizType, currency, amount });
+      const r = await confirmQrPayment({ checkoutId: qr.checkoutId, bizType: qr.bizType, currency, amount }, creds);
       const status = normStatus(r.status);
       await context.supabase.from("payments").update({ pay_order_id: r.payOrderId, status, updated_at: new Date().toISOString() }).eq("id", row.id);
       return { ok: true, id: row.id, status };

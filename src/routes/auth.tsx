@@ -10,9 +10,9 @@ export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
       { title: "Sign in — PayLink" },
-      { name: "description", content: "PayLink account-e sign in korun." },
+      { name: "description", content: "Sign in to your PayLink account." },
       { property: "og:title", content: "Sign in — PayLink" },
-      { property: "og:description", content: "PayLink account-e sign in korun." },
+      { property: "og:description", content: "Sign in to your PayLink account." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -38,7 +38,7 @@ function AuthPage() {
       } else {
         const { error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin + "/pay" } });
         if (error) throw error;
-        toast.success("Email check korun — confirm link pathano hoyeche.");
+        toast.success("Check your email — we sent a confirmation link.");
       }
     } catch (err) {
       toast.error((err as Error).message);
@@ -56,7 +56,7 @@ function AuthPage() {
         <Button type="submit" size="lg" disabled={busy}>{busy ? "..." : mode === "in" ? "Sign in" : "Sign up"}</Button>
       </form>
       <button className="mt-6 text-sm text-muted-foreground underline" onClick={() => setMode(mode === "in" ? "up" : "in")}>
-        {mode === "in" ? "Account nai? Sign up" : "Account ache? Sign in"}
+        {mode === "in" ? "No account? Sign up" : "Have an account? Sign in"}
       </button>
     </main>
   );

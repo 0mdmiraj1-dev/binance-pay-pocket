@@ -8,7 +8,10 @@ import { Copy, ExternalLink, Share2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { AppHeader } from "@/components/AppHeader";
+import { AppHeader, RiskFooter } from "@/components/AppHeader";
+import { ProfileCard } from "@/components/ProfileCard";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { settingsQuery } from "@/lib/settings.queries";
 import { LimitBar } from "@/components/LimitBar";
 import { StatusBadge } from "@/components/StatusBadge";
 import { createPayment, refreshPayment } from "@/lib/payments.functions";
@@ -18,15 +21,15 @@ import { PER_TRANSACTION_LIMIT } from "@/lib/limits";
 export const Route = createFileRoute("/_authenticated/pay")({
   head: () => ({
     meta: [
-      { title: "New payment — PayLink" },
-      { name: "description", content: "Notun Binance Pay QR ba link toiri korun." },
-      { property: "og:title", content: "New payment — PayLink" },
-      { property: "og:description", content: "Notun Binance Pay QR ba link toiri korun." },
+      { title: "Receive — PayLink" },
+      { name: "description", content: "Generate Binance Pay QR codes and links, or share your personal QR." },
+      { property: "og:title", content: "Receive — PayLink" },
+      { property: "og:description", content: "Generate Binance Pay QR codes and links, or share your personal QR." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  loader: ({ context }) => context.queryClient.ensureQueryData(summaryQuery),
+  loader: ({ context }) => Promise.all([context.queryClient.ensureQueryData(summaryQuery), context.queryClient.ensureQueryData(settingsQuery)]),
   component: PayPage,
 });
 
@@ -75,12 +78,16 @@ function PayPage() {
   const link = payment?.checkout_url ?? "";
 
   return (
-    <main className="mx-auto max-w-md px-5 pb-16">
-      <AppHeader />
-      <LimitBar used={data.used} />
+    <main className="mx-auto max-w-md px-5 pb-28">
+      <AppHeader title="Receive" />
+      <Tabs defaultValue="request">
+        <TabsList className="grid w-full grid-cols-2"><TabsTrigger value="request">Request payment</TabsTrigger><TabsTrigger value="profile">My profile</TabsTrigger></TabsList>
+        <TabsContent value="profile" className="mt-4"><ProfileCard /></TabsContent>
+        <TabsContent value="request" className="mt-4">
+      <LimitBar used={data.used} label="Received today" />
 
       {!payment ? (
-        <form onSubmit={submit} className="mt-6 grid gap-4 rounded-xl border bg-card p-5">
+        <form onSubmit={submit} className="mt-6 grid gap-4 rounded-2xl bg-card p-5">
           <div className="grid gap-2">
             <Label htmlFor="amt">Amount (USDT)</Label>
             <Input id="amt" inputMode="decimal" type="number" step="0.01" min="0.01" max={PER_TRANSACTION_LIMIT} required value={amount} onChange={(e) => setAmount(e.target.value)} className="h-14 font-mono text-2xl" placeholder="0.00" />
@@ -90,10 +97,10 @@ function PayPage() {
             <Label htmlFor="d">Description</Label>
             <Input id="d" maxLength={120} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Order #123" />
           </div>
-          <Button type="submit" size="lg" className="h-12" disabled={busy}>{busy ? "Toiri hocche..." : "Create payment"}</Button>
+          <Button type="submit" size="lg" className="h-12" disabled={busy}>{busy ? "Creating…" : "Create payment"}</Button>
         </form>
       ) : (
-        <section className="mt-6 rounded-xl border bg-card p-5 text-center">
+        <section className="mt-6 rounded-2xl bg-card p-5 text-center">
           <div className="flex items-center justify-between">
             <span className="font-mono text-2xl font-bold">${Number(payment.amount).toFixed(2)}</span>
             <StatusBadge status={payment.status} />
@@ -103,7 +110,7 @@ function PayPage() {
               <QRCodeSVG value={payment.qr_content} size={220} />
             </div>
           )}
-          <p className="mt-3 text-sm text-muted-foreground">Binance app diye scan korun ba link share korun</p>
+          <p className="mt-3 text-sm text-muted-foreground">Scan with the Binance app or share the link</p>
           {link && (
             <div className="mt-4 grid grid-cols-3 gap-2">
               <Button variant="secondary" onClick={() => { navigator.clipboard.writeText(link); toast.success("Link copied"); }}><Copy className="h-4 w-4" />Copy</Button>
@@ -111,9 +118,12 @@ function PayPage() {
               <Button variant="secondary" asChild><a href={link} target="_blank" rel="noreferrer"><ExternalLink className="h-4 w-4" />Open</a></Button>
             </div>
           )}
-          <Button variant="outline" className="mt-4 w-full" onClick={() => { setPayment(null); setAmount(""); setDesc(""); }}>Notun payment</Button>
+          <Button variant="outline" className="mt-4 w-full" onClick={() => { setPayment(null); setAmount(""); setDesc(""); }}>New payment</Button>
         </section>
       )}
+        </TabsContent>
+      </Tabs>
+      <RiskFooter />
     </main>
   );
 }
