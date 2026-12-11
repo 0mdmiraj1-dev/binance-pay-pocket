@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit
 data class Session(val access: String, val refresh: String, val userId: String, val expiry: Long)
 data class Order(val id: String, val amount: String, val direction: String, val status: String,
     val description: String, val created: String, val payOrderId: String, val bizType: String)
-/** Cloud Auth + PostgREST only. This client never receives Binance credentials. */
+/** Cloud Auth + PostgREST, plus the one-time signed-in key import. It never sends Binance requests. */
 class CloudClient(private val store: SecureStore) {
     private val http = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).callTimeout(30, TimeUnit.SECONDS).build()
@@ -82,6 +82,24 @@ class CloudClient(private val store: SecureStore) {
                     error("Lovable Cloud HTTP ${r.code}: $detail")
                 }
                 text
+            }
+        }
+    }
+    /** Downloads the keys saved in the owner's web account. Fixed HTTPS address, own sign-in token, no redirects. */
+    suspend fun importKeys(): Credentials {
+        val bearer = token()
+        return withContext(Dispatchers.IO) {
+            val req = Request.Builder().url(CloudConfig.IMPORT_URL).header("Authorization","Bearer $bearer")
+                .header("Accept","application/json").post("{}".toRequestBody(media)).build()
+            http.newCall(req).execute().use { r ->
+                val d = runCatching { JSONObject(r.body?.string().orEmpty()) }.getOrNull()
+                val code = d?.optString("error").orEmpty()
+                when {
+                    r.isSuccessful && d != null -> Credentials(d.getString("apiKey").trim(), d.getString("secret").trim())
+                    r.code == 404 && code == "no_credentials" -> error("No Binance keys are saved in your web account yet. Save them in the web app Settings first.")
+                    r.code == 401 && code == "unauthorized" -> error("Sign out and sign in again, then retry the import.")
+                    else -> error("Key import is not available (HTTP ${r.code}). Publish the latest web app, then try again.")
+                }
             }
         }
     }

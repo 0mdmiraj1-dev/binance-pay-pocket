@@ -61,6 +61,14 @@ class AppModel(application: Application): AndroidViewModel(application) {
         store.write("keys:${uid()}",JSONObject().put("apiKey",apiKey.trim()).put("secret",secret.trim()).toString())
         hasKeys=true; message="Keys saved securely on this phone only."
     }
+    fun importKeys()=action {
+        val owner=uid()
+        val c=cloud.importKeys()
+        require(c.apiKey.length>=10 && c.secret.length>=10) { "The keys saved in your web account look incomplete." }
+        require(owner==uid()) { "Account changed during import. Try again." }
+        store.write("keys:$owner",JSONObject().put("apiKey",c.apiKey).put("secret",c.secret).toString())
+        hasKeys=true; assets=emptyList(); message="Keys imported from your account and saved securely on this phone."
+    }
     fun removeKeys()=action { store.remove("keys:${uid()}"); hasKeys=false; assets=emptyList(); message="Device keys removed." }
     fun balance()=action { assets=binance.balance(); message="Funding balance loaded directly from Binance." }
     fun refresh()=action { syncJournal(); reload() }

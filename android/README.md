@@ -20,7 +20,7 @@ gradle --no-daemon --max-workers=2 :app:testDebugUnitTest :app:assembleDebug
 ## First launch
 
 1. Sign in using your existing Lovable Cloud email/password account. Registration uses existing email-confirmation settings; this PR creates no new provider, schema or policies.
-2. In Settings enter your Binance API key and secret again. Existing web keys are not downloaded; the service-only Cloud settings table remains inaccessible.
+2. In Settings tap **Import from my account** to copy the keys already saved in the web app onto this phone, or type the Binance API key and secret manually. The import calls one fixed HTTPS address of this project's web app (`CloudConfig.IMPORT_URL`) with your sign-in token; the web app must be published with that endpoint. The phone never uploads keys.
 3. Load Funding balance; paste a QR/link or upload its image, preview the receiver, then confirm the amount. Receive uses the Agent Pay `createReceive` endpoint, not merchant order creation.
 4. Orders uses the existing `payments` table with your auth token and owner-only policies. Send status refresh calls Binance from the phone. Receive QR creation is recorded as PENDING; incoming settlement is not automatically verified.
 
@@ -28,7 +28,7 @@ gradle --no-daemon --max-workers=2 :app:testDebugUnitTest :app:assembleDebug
 
 - Pay C2C: `https://bpay.binanceapi.com/binancepay/openapi/user/c2c/{parseQr,confirmPayment,queryPaymentStatus,createReceive}`. Exact JSON signed locally using HMAC-SHA512 and timestamp/nonce/newlines.
 - Funding/time: `https://api.binance.com`, SAPI HMAC-SHA256 flow as in the reference Android app. SAPI may require different key permissions from Agent Pay; balance failures are separate.
-- Lovable Cloud: public configuration in `CloudConfig.kt`, used only for Auth and PostgREST. Never a service-role key. No Binance credentials enter this client.
+- Lovable Cloud: public configuration in `CloudConfig.kt`, used only for Auth and PostgREST. Never a service-role key. The only time Binance credentials travel between Cloud and the phone is the owner-triggered import (download only, signed-in owner, HTTPS, no redirects); Binance requests never use this client.
 - Binance transport disables application proxies, redirect following and connection retries. No custom Cloudflare/relay headers. A system VPN or carrier can still change the phone's actual public IP.
 - Native HTTP has no browser CORS preflight. Binance authorized IP, account permissions, key type and region restrictions still apply. Binance app login is not API authorization.
 

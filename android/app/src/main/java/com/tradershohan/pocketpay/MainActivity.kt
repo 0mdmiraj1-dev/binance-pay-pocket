@@ -107,10 +107,12 @@ class MainActivity: ComponentActivity() {
     var api by remember { mutableStateOf("") }; var secret by remember { mutableStateOf("") }
     Text("Device API keys",style=MaterialTheme.typography.titleLarge)
     Text(if(model.hasKeys) "Keys configured for this account on this phone." else "No device keys saved.")
+    Button(onClick=model::importKeys,enabled=!model.busy) { Text("Import from my account") }
+    Text("Copies the keys saved in your web account to this phone over HTTPS, using your sign-in. Or enter them manually:")
     Field("Binance API key",api,{api=it},secret=true); Field("Binance secret",secret,{secret=it},secret=true)
     Button(onClick={model.saveKeys(api,secret);api="";secret=""},enabled=!model.busy) { Text("Save device keys") }
     OutlinedButton(onClick=model::removeKeys,enabled=!model.busy && model.hasKeys) { Text("Remove device keys") }
-    Text("Stored with Android Keystore encryption. Keys are never sent to Lovable Cloud and existing web keys are not imported.")
+    Text("Stored with Android Keystore encryption. Keys are only downloaded when you tap Import; this phone never uploads them.")
     Text("No relay or proxy. Debug APK is for personal testing, not Play Store distribution.")
     OutlinedButton(onClick=model::logout,enabled=!model.busy) { Text("Sign out") }
 }

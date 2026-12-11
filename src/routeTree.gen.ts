@@ -17,6 +17,7 @@ import { Route as AuthenticatedOrdersRouteImport } from './routes/_authenticated
 import { Route as AuthenticatedPayRouteImport } from './routes/_authenticated/pay'
 import { Route as AuthenticatedSendRouteImport } from './routes/_authenticated/send'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
+import { Route as ApiPublicAndroidCredentialsRouteImport } from './routes/api/public/android-credentials'
 import { Route as ApiPublicBinanceWebhookRouteImport } from './routes/api/public/binance-webhook'
 
 const IndexRoute = IndexRouteImport.update({
@@ -58,6 +59,12 @@ const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiPublicAndroidCredentialsRoute =
+  ApiPublicAndroidCredentialsRouteImport.update({
+    id: '/api/public/android-credentials',
+    path: '/api/public/android-credentials',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicBinanceWebhookRoute = ApiPublicBinanceWebhookRouteImport.update({
   id: '/api/public/binance-webhook',
   path: '/api/public/binance-webhook',
@@ -72,6 +79,7 @@ export interface FileRoutesByFullPath {
   '/pay': typeof AuthenticatedPayRoute
   '/send': typeof AuthenticatedSendRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/api/public/android-credentials': typeof ApiPublicAndroidCredentialsRoute
   '/api/public/binance-webhook': typeof ApiPublicBinanceWebhookRoute
 }
 export interface FileRoutesByTo {
@@ -82,6 +90,7 @@ export interface FileRoutesByTo {
   '/pay': typeof AuthenticatedPayRoute
   '/send': typeof AuthenticatedSendRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/api/public/android-credentials': typeof ApiPublicAndroidCredentialsRoute
   '/api/public/binance-webhook': typeof ApiPublicBinanceWebhookRoute
 }
 export interface FileRoutesById {
@@ -94,6 +103,7 @@ export interface FileRoutesById {
   '/_authenticated/pay': typeof AuthenticatedPayRoute
   '/_authenticated/send': typeof AuthenticatedSendRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
+  '/api/public/android-credentials': typeof ApiPublicAndroidCredentialsRoute
   '/api/public/binance-webhook': typeof ApiPublicBinanceWebhookRoute
 }
 export interface FileRouteTypes {
@@ -106,6 +116,7 @@ export interface FileRouteTypes {
     | '/pay'
     | '/send'
     | '/settings'
+    | '/api/public/android-credentials'
     | '/api/public/binance-webhook'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -116,6 +127,7 @@ export interface FileRouteTypes {
     | '/pay'
     | '/send'
     | '/settings'
+    | '/api/public/android-credentials'
     | '/api/public/binance-webhook'
   id:
     | '__root__'
@@ -127,6 +139,7 @@ export interface FileRouteTypes {
     | '/_authenticated/pay'
     | '/_authenticated/send'
     | '/_authenticated/settings'
+    | '/api/public/android-credentials'
     | '/api/public/binance-webhook'
   fileRoutesById: FileRoutesById
 }
@@ -134,6 +147,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  ApiPublicAndroidCredentialsRoute: typeof ApiPublicAndroidCredentialsRoute
   ApiPublicBinanceWebhookRoute: typeof ApiPublicBinanceWebhookRoute
 }
 
@@ -195,6 +209,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/android-credentials': {
+      id: '/api/public/android-credentials'
+      path: '/api/public/android-credentials'
+      fullPath: '/api/public/android-credentials'
+      preLoaderRoute: typeof ApiPublicAndroidCredentialsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/binance-webhook': {
       id: '/api/public/binance-webhook'
       path: '/api/public/binance-webhook'
@@ -228,6 +249,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  ApiPublicAndroidCredentialsRoute: ApiPublicAndroidCredentialsRoute,
   ApiPublicBinanceWebhookRoute: ApiPublicBinanceWebhookRoute,
 }
 export const routeTree = rootRouteImport
