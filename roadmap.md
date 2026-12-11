@@ -7,4 +7,5 @@
 - Waiting on owner: install the APK and exercise sign-in and a small Binance payment on the owner's authorized Android network.
 - Done: Android Settings "Import from my account" copies the saved web keys to the phone through a signed-in HTTPS endpoint.
 - Waiting on owner: publish the web app so the import endpoint is live, then install the new APK from GitHub Actions.
-- In progress: Android Send now confirms the original QR preview instead of parsing the QR a second time and rejecting a fresh checkout ID; Android tests and APK build pending.
+- Done: Android Send confirms the original QR preview without a second parse; all 18 Android tests pass and the updated APK compiles.
+- Waiting on owner: install the updated GitHub Actions APK and check a small payment on the phone; live Binance settlement has not been tested here.
