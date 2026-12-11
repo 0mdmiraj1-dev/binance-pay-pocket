@@ -53,9 +53,15 @@ describe("Binance relay transport", () => {
     expect(fetchMock).toHaveBeenCalledWith("https://relay.example.test/proxy/binancepay/openapi/v3/order", expect.objectContaining({ body: '{"orderAmount":50,"currency":"USDT"}' }));
   });
 
-  it("does not send credentials over the supplied HTTP relay", async () => {
-    vi.stubEnv("BINANCE_RELAY_URL", "http://web.rapidpay.shop:10057");
-    await expect(parseQr("test-qr", creds)).rejects.toThrow("requires an HTTPS URL");
+  it("sends requests through a plain HTTP relay when the owner configures one", async () => {
+    vi.stubEnv("BINANCE_RELAY_URL", "http://relay.example.test:10057");
+    await parseQr("test-qr", creds);
+    expect(fetchMock).toHaveBeenCalledWith("http://relay.example.test:10057/binancepay/openapi/user/c2c/parseQr", expect.objectContaining({ redirect: "manual" }));
+  });
+
+  it("rejects a relay URL that is not http or https", async () => {
+    vi.stubEnv("BINANCE_RELAY_URL", "ftp://relay.example.test");
+    await expect(parseQr("test-qr", creds)).rejects.toThrow("requires an http(s) URL");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
