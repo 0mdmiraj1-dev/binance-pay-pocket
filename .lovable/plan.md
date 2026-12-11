@@ -1,35 +1,44 @@
-# 451 Error sthayi bhabe thik kora (Relay server diye)
+# Binance call gulo VPS relay (http://web.rapidpay.shop:10057) diye pathano
 
-## Apnar idea check korlam
-"Request user-er phone theke Binance-e jabe" — eta test korechi. Binance phone/browser theke sorasori request **block kore** (reply: "Invalid CORS request"). Tai browser theke pathano somvob na. Arekta problem: tahole Secret key phone-e pathate hoto — eta unsafe.
+## 1. Ekhon ki bhul hocche (borman obostha)
+- Code ekhon shob Binance call **direct** `https://bpay.binanceapi.com`-e pathay, relay use kore na (`src/lib/binance.server.ts`, `binanceDestination`).
+- AGENTS.md-e rule ache: "relay header/config kokhono use korbe na" — eta-i build mode-ke relay boshate badha dey. Ei rule bodlate hobe.
+- Test file (`binance.server.test.ts`) ekhon check kore je relay header **jay na** — relay chalu korle egulo ulto korte hobe.
 
-## Asol karon
-App-er server (cloud) emon desh-er IP theke Binance-e jay jeta Binance block kore (451). Ei IP amra control korte pari na, tai retry diyeo sob somoy kaj kore na.
+## 2. Keno direct call fail kore (failure cause)
+1. **Binance B2B key = Authorized IP mandatory.** Apnar key B2B, "Unrestricted" option nei. Whitelist-e thaka fixed IP chara onno IP theke call ashlei Binance dey: `Invalid API-key, IP, or permissions for your action`.
+2. **App server Cloudflare-e chole.** Outgoing IP Cloudflare-er range, dynamic, protibar bodlay, beshirbhag US — kono fixed IP nei, tai whitelist kora jay na.
+3. **Binance WAF Cloudflare range / restricted region block kore** → HTTP **451** "Service unavailable from a restricted location".
+4. **Cloudflare header:** Cloudflare theke ber howa request-e `cf-*`, `x-forwarded-*`, `x-real-ip` jatiyo header thakte pare, ja WAF-ke Cloudflare origin bole dey. Relay egulo muche fele.
+5. **Browser theke call sombhob na:** Binance CORS allow kore na; mobile IP dynamic tai whitelist hoy na; ar Secret key browser-e pathano unsafe.
 
-## Somadhan: nijer choto "Relay" server
-- Ekta choto server (VPS) ja Binance-allowed desh-e (jemon Singapore / Japan) thakbe, ekta **fixed IP** soho. Khoroch prai $4–6/mash (DigitalOcean, Vultr, Contabo ityadi).
-- App-er server request **sign kore** (secret server-ei thake) → Relay-ke pathay → Relay Binance-e forward kore → reply ferot dey.
-- Bonus: fixed IP thakle Binance API key-te ei IP **whitelist** kora jabe — tahole balance-er "Invalid API-key, IP, or permissions" error-o thik hobe.
-
+## 3. Somadhan: apnar VPS relay
 ```text
-App (cloud) --signed request--> Relay (Singapore, fixed IP) --> Binance Pay
+App server (Cloudflare) --HTTP + x-relay-secret + x-target-host--> VPS relay :10057
+VPS relay (cf-*/x-forwarded-*/x-real-ip/x-relay-* muche) --HTTPS 443--> bpay.binanceapi.com
 ```
+- VPS-er fixed IP Binance-er Trusted IP-te add kora thakbe.
+- Relay `x-relay-secret` check kore, `x-target-host` allowlist-e `bpay.binanceapi.com` ache, Cloudflare header filter kore, tarpor HTTPS-e Binance-e pathay.
+- **HTTPS force kora hobe na.** Relay port 10057 plain HTTP; owner hishebe apni eta jene-bujhe accept korechen. Binance **Secret key kokhono relay-te jay na** — shudhu API key, signature, timestamp, nonce ar payment body jay; signature server-ei toiri hoy.
 
-## Ki ki korbo
-1. **Settings-e "Relay server" section:** Relay URL + Relay password set kora jabe, "Test relay" button soho (relay-r IP o dekhabe, jate Binance-e whitelist korte paren).
-2. **Sob Binance request relay diye:** Relay set thakle sob (balance, QR pay, receive, order status) relay diye jabe; na thakle ager moto sorasori (retry soho).
-3. **Ready relay code:** ekta chhoto file + step-by-step guide (copy-paste command) dibo jate VPS-e 5 minute-e chalu korte paren. Relay shudhu Binance Pay address-ei forward korbe, password chara kaj korbe na.
-4. **Clear error:** 451 ashle message dekhabe "Binance is blocking the server region — set up a relay in Settings".
+## 4. Aaj check kore ja peyechi (gurutto-purno)
+- Relay chalu ache: secret chara request-e `401 Unauthorized relay` dey — thik.
+- `web.rapidpay.shop` = `69.30.247.244`, IP lookup bole **United States (Kansas City, WholeSale Internet)** — Asian na. Ager live test-eo relay diye Binance 451 "restricted location" diyechilo. Mane relay code thik thakleo **ei VPS IP-ke Binance block korche**; Singapore/Japan/HK ityadi region-er VPS lagbe, ar oi IP Binance Trusted IP-te add korte hobe.
 
-## Apnar kora lagbe
-- Ekta VPS kena (Singapore region) — guide-e dekhiye debo.
-- Guide-er command chalano, tarpor Settings-e URL + password boshano.
-- Binance API key-te relay IP whitelist kora (recommended).
+## 5. Build mode-e ki korbo
+1. `binance.server.ts`: shob call (balance, parseQr, confirmPayment, queryPaymentStatus, order query, webhook re-check) `BINANCE_RELAY_URL` + path-e POST. Header: `x-relay-secret` (`BINANCE_RELAY_SECRET` theke), `x-target-host: bpay.binanceapi.com`, ar 4ta BinancePay header. `http:` ar `https:` dutoi allowed, kono HTTPS check/warning nei.
+2. Safety guard thakbe: path shudhu `/binancepay/openapi/...`, redirect follow korbe na, URL-e username/password/query thakbe na. Relay config na thakle clear error (direct-e chupchap fallback na).
+3. 451 ashle message: "Binance relay IP-ke block korche (restricted region) — VPS region check korun". Ar `Invalid API-key, IP` ashle: "VPS IP Binance Trusted IP-te add korun".
+4. AGENTS.md rule bodle: "Shob Binance call owner-er VPS relay (BINANCE_RELAY_URL) diye, x-relay-secret + x-target-host soho; relay URL-e HTTPS force kora hobe na (owner decision); Cloudflare header relay-e filter hoy."
+5. Test update: relay URL, dui header, HTTP URL accepted, signature unchanged, redirect reject, bhul path reject. Limit test chalano.
+6. Live test: relay diye balance call; result apnake janabo (VPS US hole 451 ashbe bole ashonka).
+
+## 6. Apnar kora lagbe
+- Asian region-er (Singapore recommended) fixed-IP VPS, relay ota-te chalano, `BINANCE_RELAY_URL` notun address-e update.
+- Oi IP Binance API key-er Trusted IP-te add.
+- Relay secret chat-e lekha hoyechilo — notun secret diye bodle nin (VPS + Secrets dutotei).
 
 ## Technical details
-- New columns on `binance_settings`: `relay_url`, `relay_token_enc` (encrypted with existing CREDS_ENC_KEY), service_role only.
-- `binance.server.ts`: `binanceOnce` takes optional `relay {url, token}`; when set, POSTs `{path, headers, body}` to `${relay}/forward` with `Authorization: Bearer token`; relay replays to `https://bpay.binanceapi.com` + path (path allowlist `/binancepay/openapi/`), returns status + JSON. Signing stays on app server. 451 retry kept for direct mode.
-- `settings.server.ts`: `loadCreds` returns relay config too; all payment/settings functions already pass creds through.
-- `settings.functions.ts`: `saveRelay`, `testRelay` (calls relay `/ip` + a balance call).
-- Relay: single-file Node (no deps) `relay/server.mjs` + `relay/README.md` (Ubuntu setup, systemd, Caddy for HTTPS). Not deployed by app.
-- Limit logic unchanged; run `limits.test.ts`.
+- Secrets already ache: `BINANCE_RELAY_URL`, `BINANCE_RELAY_SECRET`.
+- Change files: `src/lib/binance.server.ts`, `src/lib/binance.server.test.ts`, `AGENTS.md`. Callers (`payments.functions.ts`, `settings.functions.ts`, `binance-webhook.ts`) unchanged — shared helper diye jay.
+- Retry (451 e 3 bar, notun nonce/signature) rakha hobe. Limit logic (`limits.ts`) unchanged.
