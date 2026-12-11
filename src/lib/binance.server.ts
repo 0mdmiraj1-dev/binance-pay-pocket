@@ -1,4 +1,21 @@
-const BASE = "https://bpay.binanceapi.com";
+const TARGET_HOST = "bpay.binanceapi.com";
+
+function relayDestination(path: string) {
+  const configuredUrl = process.env["BINANCE_RELAY_URL"];
+  const relaySecret = process.env["BINANCE_RELAY_SECRET"];
+  if (!configuredUrl || !relaySecret) throw new Error("Binance relay is not configured. Configure its HTTPS URL and secret.");
+  let url: URL;
+  try { url = new URL(configuredUrl); }
+  catch { throw new Error("Binance relay URL is invalid. Configure a valid HTTPS URL."); }
+  if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) {
+    throw new Error("Binance relay requires an HTTPS URL without credentials, query parameters or fragments. No request was sent.");
+  }
+  if (!path.startsWith("/binancepay/openapi/") || /[?#\\]/.test(path) || path.split("/").some((part) => part === "." || part === "..")) {
+    throw new Error("Invalid Binance API path.");
+  }
+  url.pathname = url.pathname.replace(/\/+$/, "") + path;
+  return { url: url.toString(), relaySecret };
+}
 
 function nonce(len = 32) {
   const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
@@ -30,6 +47,7 @@ export async function binanceRequest<T = any>(path: string, payload: unknown, cr
 }
 
 async function binanceOnce<T>(path: string, payload: unknown, creds?: Creds): Promise<T> {
+  const relay = relayDestination(path);
   const apiKey = creds?.apiKey ?? process.env["BINANCE_PAY_API_KEY"];
   const secret = creds?.secret ?? process.env["BINANCE_PAY_SECRET_KEY"];
   if (!apiKey || !secret) throw new Error("Binance Pay keys are not configured");
@@ -37,10 +55,14 @@ async function binanceOnce<T>(path: string, payload: unknown, creds?: Creds): Pr
   const ts = Date.now().toString();
   const n = nonce();
   const signature = await hmacSha512Hex(secret, `${ts}\n${n}\n${body}\n`);
-  const res = await fetch(BASE + path, {
+  const res = await fetch(relay.url, {
     method: "POST",
+    redirect: "manual",
+    signal: AbortSignal.timeout(30_000),
     headers: {
       "Content-Type": "application/json",
+      "x-relay-secret": relay.relaySecret,
+      "x-target-host": TARGET_HOST,
       "BinancePay-Timestamp": ts,
       "BinancePay-Nonce": n,
       "BinancePay-Certificate-SN": apiKey,
@@ -48,6 +70,7 @@ async function binanceOnce<T>(path: string, payload: unknown, creds?: Creds): Pr
     },
     body,
   });
+  if (res.status >= 300 && res.status < 400) throw new Error("Binance relay returned a redirect. Configure the final HTTPS relay URL; no redirect was followed.");
   if (res.status === 451) throw new RegionBlockedError();
   const json: any = await res.json().catch(() => ({}));
   if (json.status !== "SUCCESS") {
