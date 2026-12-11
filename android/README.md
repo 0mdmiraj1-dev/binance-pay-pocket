@@ -34,7 +34,7 @@ gradle --no-daemon --max-workers=2 :app:testDebugUnitTest :app:assembleDebug
 
 ## Safety and limits
 
-Checks: 50 USDT/payment, 100 USDT/UTC day from paid/pending/initial Cloud records, separately for send and receive; QR re-parsed before confirmation; USDT only; positive amount with at most two decimals. These are advisory on a user-controlled device, not tamper-proof or an atomic cross-device spending lock. They do not cover spending outside the app. For hard enforcement use Binance's own limits/permissions; no Binance server relay is added.
+Checks: 50 USDT/payment, 100 USDT/UTC day from paid/pending/initial Cloud records, separately for send and receive; confirmation uses the exact original preview and rejects a changed QR without re-parsing it; USDT only; positive amount with at most two decimals. These are advisory on a user-controlled device, not tamper-proof or an atomic cross-device spending lock. They do not cover spending outside the app. For hard enforcement use Binance's own limits/permissions; no Binance server relay is added.
 
 A PENDING Cloud row and encrypted device journal are saved before confirmation. Confirmation is sent once, with no automatic retry. A lost response can have an unknown outcome even if Binance completed it: do not resend. Known payment IDs can be refreshed and synced through Orders. A journal without a payment ID blocks new sends until the owner checks Binance history; there is no unsafe “mark failed and retry” button. Reinstalling/switching phones can lose the journal. Cloud records are bookkeeping, not proof of settlement.
 
@@ -42,4 +42,4 @@ Keys/session tokens use Android Keystore AES-GCM encryption in private non-backe
 
 ## Verification
 
-Unit tests cover 50/100 boundaries, UTC rollover, precision, USDT/preset checks, status normalization, exact HMAC and fixed-host path allowlisting. GitHub Actions must be green before installing. These are not live Binance payment tests; the owner must verify on their Android device with their credentials and authorized network.
+Unit tests cover 50/100 boundaries, UTC rollover, precision, USDT/preset checks, original-preview binding and changed-QR rejection, status normalization, exact HMAC and fixed-host path allowlisting. GitHub Actions must be green before installing. These are not live Binance payment tests; the owner must verify on their Android device with their credentials and authorized network.

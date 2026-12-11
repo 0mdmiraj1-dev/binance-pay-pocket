@@ -16,4 +16,12 @@ class PaymentRulesTest {
     @Test fun successMeansPaid() { assertEquals("PAID",PaymentRules.status("SUCCESS")) }
     @Test fun rejectsExtraPrecisionInsteadOfRounding() { assertThrows(IllegalArgumentException::class.java) { PaymentRules.amount("1.001") } }
     @Test fun rejectsNegativeAmount() { assertThrows(IllegalArgumentException::class.java) { PaymentRules.amount("-1") } }
+    @Test fun paymentUsesTheExactPreviewWithoutReparsing() {
+        val preview=ParsedQr("checkout-1","C2C_QR_CODE","User-1a85f95e","USDT",null,"")
+        assertSame(preview,PaymentRules.previewForPayment(" https://app.binance.com/uni-qr/WG1dD8PK ","https://app.binance.com/uni-qr/WG1dD8PK",preview))
+    }
+    @Test fun paymentRejectsChangedQr() {
+        val preview=ParsedQr("checkout-1","C2C_QR_CODE","User-1a85f95e","USDT",null,"")
+        assertThrows(IllegalArgumentException::class.java) { PaymentRules.previewForPayment("new-qr","old-qr",preview) }
+    }
 }

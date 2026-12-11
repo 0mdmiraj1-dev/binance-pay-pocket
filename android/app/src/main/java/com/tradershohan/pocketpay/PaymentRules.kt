@@ -24,6 +24,10 @@ object PaymentRules {
         require(currency.uppercase() == "USDT") { "This Android app supports USDT only." }
         require(preset == null || preset.compareTo(amount) == 0) { "Amount differs from the QR preset." }
     }
+    fun previewForPayment(raw: String, previewRaw: String, preview: ParsedQr?): ParsedQr {
+        require(preview != null && previewRaw == raw.trim()) { "Preview the current QR first." }
+        return preview
+    }
     fun utcStart(now: Instant = Instant.now()): Instant =
         now.atZone(ZoneOffset.UTC).toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant()
     fun status(raw: String): String = when (raw.uppercase()) {

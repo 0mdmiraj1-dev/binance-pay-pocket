@@ -86,14 +86,9 @@ class AppModel(application: Application): AndroidViewModel(application) {
         store.remove(journalName())
     }
     fun pay(raw: String,amountText: String)=action {
-        require(parsed!=null && parsedRaw==raw.trim()) { "Preview the current QR first." }
+        val qr=PaymentRules.previewForPayment(raw,parsedRaw,parsed)
         syncJournal()
         val amount=PaymentRules.amount(amountText)
-        val qr=binance.parse(raw.trim())
-        val previous=parsed!!
-        require(qr.checkoutId==previous.checkoutId && qr.payee==previous.payee && qr.currency==previous.currency) {
-            "Receiver changed. Preview the QR again."
-        }
         PaymentRules.checkQr(qr.currency,amount,qr.preset)
         PaymentRules.check(amount,cloud.usedToday("send"))
         val id=cloud.reserve(amount,"send",qr.description,qr)
