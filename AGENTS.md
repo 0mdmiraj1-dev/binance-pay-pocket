@@ -32,3 +32,7 @@ use the editor.
 - Payment limits live in src/lib/limits.ts and are enforced server-side in createPayment; never trust client checks.
 - Binance webhook never trusts its payload: it re-queries order status with our signed API call before updating.
 - All outgoing Binance Pay calls use the shared request helper directly over HTTPS to bpay.binanceapi.com; preserve signed bodies and headers, reject redirects, and never send relay headers or use relay configuration, so credentials stay scoped to Binance.
+- Keep the separate Android project under android/ in its GitHub pull request, independent of the web tooling, so web deployment stays unchanged.
+- Android Binance networking must execute on-device with fixed HTTPS Binance hosts, no redirects, no proxy, and no automatic retries of payment confirmation, to prevent credential leaks and duplicate payments.
+- Android credentials and auth sessions belong in Android Keystore-encrypted private storage, never the Cloud settings table or CI, to keep secrets on-device.
+- With direct device payments, local payment limits are advisory rather than tamper-proof or atomic across devices; do not claim Cloud records prove Binance settlement.
