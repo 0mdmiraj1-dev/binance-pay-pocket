@@ -2,5 +2,6 @@
 
 - Done: prepared separate Kotlin Android source and APK workflow; web application files are unchanged.
 - Done: opened https://github.com/0mdmiraj1-dev/binance-pay-pocket/pull/1.
-- In progress: verify the corrected GitHub Actions APK build and exact-source Android tests/lint.
+- Done: the exact Android source passed 16 tests, APK compilation, signature verification and lint (zero errors); existing web tests also pass.
+- Waiting on GitHub Actions: the corrected PR build is compiling; APK artifact pending at https://github.com/0mdmiraj1-dev/binance-pay-pocket/actions/runs/48777252684.
 - Waiting on owner: install the APK and exercise sign-in and a small Binance payment on the owner's authorized Android network.
