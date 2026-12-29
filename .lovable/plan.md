@@ -23,7 +23,7 @@ Screenshot ar `MainActivity.kt`-e Home, Send, Receive, Orders, Settings upore te
 - Funding wallet-er compact balance section; balance load na hole fake zero na dekhano.
 - Refresh icon, readable asset rows, ajker sent total ar 100 USDT limit-er progress.
 - Send/Receive quick action, recent order-er short list.
-- 50 USDT/payment ar 100 USDT/day choto summary. Lombা technical explanation Settings-er About & safety-te thakbe.
+- 50 USDT/payment ar 100 USDT/day choto summary. Lomba explanation info button diye khola About & safety sheet-e thakbe.
 
 ### Send
 - QR/link input ar Upload QR ekshathe compact section.
@@ -45,7 +45,7 @@ Screenshot ar `MainActivity.kt`-e Home, Send, Receive, Orders, Settings upore te
 - Grouped sections: saved key status, Import from my account, manual keys, account, About & safety.
 - Manual key form compact; secret masked thakbe.
 - Import, save, remove ar sign-out-er existing behavior thakbe.
-- Long security/network explanation expandable information section-e; guruttopurno warning bad deya hobe na.
+- Long security/network explanation info button diye khola sheet/dialog-e; guruttopurno warning bad deya hobe na.
 
 ## 3. Alert, success ar info popup
 
@@ -65,6 +65,33 @@ Screenshot ar `MainActivity.kt`-e Home, Send, Receive, Orders, Settings upore te
 - Android animation setting respect kora; Orders-er jonno lazy list.
 - Loading state layout jump korbe na; slow network-e screen freeze korbe na.
 
+## 5. Shared four-dot ellipsis loading
+
+- Screen loader, button loader ar data loading-e eki four-dot ellipsis style use hobe; random spinner ba alada loading animation noy.
+- Apnar CSS-er size reference: compact container 44, dot 8; large container 72, dot 12. Boro available space-e compact container 72/dot 12 ar large container 88/dot 16. Android-e egulo dp-based shared size variant hobe, web CSS copy noy.
+- Char dot-er subtle staggered pulse/scale animation; exact timing CSS snippet-e nei, tai consistent short cycle use kora hobe.
+- Button-e loader ashleo width/height bodlabe na; kon action cholche seta accessibility label-e thakbe. Shudhu active action-e loader, shob button-e ekshathe noy.
+- Initial session restore-e screen loader; balance, orders ar QR preview-er relevant area-e data loader; payment/import/save/generate action-e button loader.
+- Loading shesh, error ba cancellation-e loader bondho; kono artificial delay noy. Payment-e repeated tap ar automatic retry-er existing restriction thakbe.
+- Animation off thakle static four-dot indicator ar accessible loading label thakbe.
+
+## 6. Screen skeleton ar data states
+
+- First load-e balance, asset rows ar order list-er final layout-er shape dhore skeleton dekhabe—khali screen noy.
+- Known form/navigation shell visible thakbe; Send/Receive-er input-ke data loading bole unnecessary skeleton kora hobe na.
+- Balance-er initial fetch-e skeleton; ekhono fetch shuru na hole compact Load balance action, fake zero noy.
+- Refresh-e ager data visible rekhe relevant four-dot loader; puro screen abar skeleton diye dhaka noy.
+- Skeleton-e restrained pulse, animation off hole static shape. Same space reserve kore layout jump komano.
+- Real empty list-e proper empty state; error hole popup ar existing retry/refresh action—skeleton indefinitely cholbe na.
+
+## 7. Info text-er presentation
+
+- Page-e scattered open explanatory paragraph thakbe na.
+- Optional help, key import explanation, network requirements ar limit details relevant i/info button-e tap korle sheet/dialog-e khulbe.
+- Balance/limit-er moto useful summary compact main card-e; contextual info card shudhu proyojon hole, decorative card noy.
+- Field label, receiver name, amount, currency ar order status-er moto dorkari content visible thakbe.
+- Payment uncertainty ar sync failure popup/dialog-e explicit thakbe; safety information shudhu i button-er pichhone lukiye rakha hobe na.
+
 ## Ja bodlabe na
 
 - Binance call shudhu phone theke direct HTTPS-e; kono relay/proxy/worker noy.
@@ -80,15 +107,16 @@ Screenshot ar `MainActivity.kt`-e Home, Send, Receive, Orders, Settings upore te
 - `MainActivity.kt`-er presentation separate UI files-e organize kora; supported Compose icons use kora.
 - `AppModel.kt`-e typed one-time feedback event (ID, severity, message) ar consume/dismiss handling; request sequence/payment calculation bodlano noy. Existing message assignments-ke explicit feedback type-e map kora, text-er substring dekhe classification noy.
 - Tab/form state saveable rakha; secrets disk-e UI-state hishebe save noy, existing Keystore storage unchanged.
-- Feedback classification/consumption-er small unit tests ar existing payment/signing tests run kora.
+- Shared Compose four-dot loader ar skeleton primitives; CSS-er size idea native dp-based variants-e translate kora. Active operation identity diye button/data loading present kora, request behavior unchanged.
+- Feedback classification/consumption ar operation-loading state-er small unit tests; existing payment/signing tests run kora.
 
 ## Verification ar delivery
 
 1. Android unit tests, debug APK compilation ar lint run kora.
-2. Native emulator available hole bottom nav, tab state, keyboard, popup dismissal ar loading check kora; na thakle oi visual checks unverified bole janano.
+2. Native emulator available hole bottom nav, tab state, keyboard, popup dismissal, four-dot loaders, skeleton-to-content/empty/error transitions ar info sheets check kora; na thakle oi visual checks unverified bole janano.
 3. GitHub Actions-er existing APK workflow diye updated APK delivery; web preview-ke native Android verification bola hobe na.
 4. Phone-e check: shob five tab, key import feedback, invalid QR popup, generated receive QR ar order status dialog. Kono live payment test owner-er confirmation chara kora hobe na.
 
 ## Acceptance
 
-Nicher icon navigation shob signed-in screen-e thakbe, upore text tab/permanent yellow alert thakbe na. Success/info/error appropriate popup-e dekhabe. App compact ar consistent hobe, Binance dark/yellow identity thakbe, ar existing payment behavior unchanged thakbe.
+Nicher icon navigation shob signed-in screen-e thakbe, upore text tab/permanent yellow alert thakbe na. Success/info/error appropriate popup-e dekhabe. Screen/button/data loading-e shared four-dot style thakbe, first data load-e skeleton thakbe, ar optional explanation info-button/card-e thakbe. App compact ar consistent hobe, Binance dark/yellow identity thakbe, ar existing payment behavior unchanged thakbe.
