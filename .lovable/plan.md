@@ -1,44 +1,94 @@
-# Binance call gulo VPS relay (http://web.rapidpay.shop:10057) diye pathano
+# PocketPay Android: clean layout, bottom navigation ar popup feedback
 
-## 1. Ekhon ki bhul hocche (borman obostha)
-- Code ekhon shob Binance call **direct** `https://bpay.binanceapi.com`-e pathay, relay use kore na (`src/lib/binance.server.ts`, `binanceDestination`).
-- AGENTS.md-e rule ache: "relay header/config kokhono use korbe na" — eta-i build mode-ke relay boshate badha dey. Ei rule bodlate hobe.
-- Test file (`binance.server.test.ts`) ekhon check kore je relay header **jay na** — relay chalu korle egulo ulto korte hobe.
+## Lokkhyo
 
-## 2. Keno direct call fail kore (failure cause)
-1. **Binance B2B key = Authorized IP mandatory.** Apnar key B2B, "Unrestricted" option nei. Whitelist-e thaka fixed IP chara onno IP theke call ashlei Binance dey: `Invalid API-key, IP, or permissions for your action`.
-2. **App server Cloudflare-e chole.** Outgoing IP Cloudflare-er range, dynamic, protibar bodlay, beshirbhag US — kono fixed IP nei, tai whitelist kora jay na.
-3. **Binance WAF Cloudflare range / restricted region block kore** → HTTP **451** "Service unavailable from a restricted location".
-4. **Cloudflare header:** Cloudflare theke ber howa request-e `cf-*`, `x-forwarded-*`, `x-real-ip` jatiyo header thakte pare, ja WAF-ke Cloudflare origin bole dey. Relay egulo muche fele.
-5. **Browser theke call sombhob na:** Binance CORS allow kore na; mobile IP dynamic tai whitelist hoy na; ar Secret key browser-e pathano unsafe.
+Pure Kotlin Android app-ke Telegram-er moto clean, compact ar smooth kora. Binance dark + yellow rong thakbe. Generic decoration, oversized heading, beshi explanatory text ar uporer text-only tab bad deya hobe. App-er label English-e thakbe.
 
-## 3. Somadhan: apnar VPS relay
-```text
-App server (Cloudflare) --HTTP + x-relay-secret + x-target-host--> VPS relay :10057
-VPS relay (cf-*/x-forwarded-*/x-real-ip/x-relay-* muche) --HTTPS 443--> bpay.binanceapi.com
-```
-- VPS-er fixed IP Binance-er Trusted IP-te add kora thakbe.
-- Relay `x-relay-secret` check kore, `x-target-host` allowlist-e `bpay.binanceapi.com` ache, Cloudflare header filter kore, tarpor HTTPS-e Binance-e pathay.
-- **HTTPS force kora hobe na.** Relay port 10057 plain HTTP; owner hishebe apni eta jene-bujhe accept korechen. Binance **Secret key kokhono relay-te jay na** — shudhu API key, signature, timestamp, nonce ar payment body jay; signature server-ei toiri hoy.
+## Ekhon ja dekha jacche
 
-## 4. Aaj check kore ja peyechi (gurutto-purno)
-- Relay chalu ache: secret chara request-e `401 Unauthorized relay` dey — thik.
-- `web.rapidpay.shop` = `69.30.247.244`, IP lookup bole **United States (Kansas City, WholeSale Internet)** — Asian na. Ager live test-eo relay diye Binance 451 "restricted location" diyechilo. Mane relay code thik thakleo **ei VPS IP-ke Binance block korche**; Singapore/Japan/HK ityadi region-er VPS lagbe, ar oi IP Binance Trusted IP-te add korte hobe.
+Screenshot ar `MainActivity.kt`-e Home, Send, Receive, Orders, Settings upore text button hishebe ache. Status message header-er niche permanent yellow text hishebe dekhay. Home ar Settings-e lomba explanatory text ache, ar screen-er content ekta scrollable column-e sajano. `AppModel.kt`-e success, error ar information eki `message` string diye ashe; QR image error alada inline text-e dekhay.
 
-## 5. Build mode-e ki korbo
-1. `binance.server.ts`: shob call (balance, parseQr, confirmPayment, queryPaymentStatus, order query, webhook re-check) `BINANCE_RELAY_URL` + path-e POST. Header: `x-relay-secret` (`BINANCE_RELAY_SECRET` theke), `x-target-host: bpay.binanceapi.com`, ar 4ta BinancePay header. `http:` ar `https:` dutoi allowed, kono HTTPS check/warning nei.
-2. Safety guard thakbe: path shudhu `/binancepay/openapi/...`, redirect follow korbe na, URL-e username/password/query thakbe na. Relay config na thakle clear error (direct-e chupchap fallback na).
-3. 451 ashle message: "Binance relay IP-ke block korche (restricted region) — VPS region check korun". Ar `Invalid API-key, IP` ashle: "VPS IP Binance Trusted IP-te add korun".
-4. AGENTS.md rule bodle: "Shob Binance call owner-er VPS relay (BINANCE_RELAY_URL) diye, x-relay-secret + x-target-host soho; relay URL-e HTTPS force kora hobe na (owner decision); Cloudflare header relay-e filter hoy."
-5. Test update: relay URL, dui header, HTTP URL accepted, signature unchanged, redirect reject, bhul path reject. Limit test chalano.
-6. Live test: relay diye balance call; result apnake janabo (VPS US hole 451 ashbe bole ashonka).
+## 1. App-er main layout
 
-## 6. Apnar kora lagbe
-- Asian region-er (Singapore recommended) fixed-IP VPS, relay ota-te chalano, `BINANCE_RELAY_URL` notun address-e update.
-- Oi IP Binance API key-er Trusted IP-te add.
-- Relay secret chat-e lekha hoyechilo — notun secret diye bodle nin (VPS + Secrets dutotei).
+- Compact top bar: Home-e PocketPay, onno page-e nijer title.
+- Fixed bottom navigation: Home, Send, Receive, Orders, Settings—protitay icon ar choto label.
+- Active tab yellow icon/label diye clearly dekhabe; inactive tab muted thakbe.
+- Bottom bar scroll-er sathe norbe na; content bar-er ar phone-er system navigation-er niche dhakbe na.
+- Login-er shomoy bottom navigation thakbe na.
+- Tab bodlale form ar scroll position dhore rakha; account change/sign-out-e sensitive form state clear kora.
+
+## 2. Page design
+
+### Home
+- Funding wallet-er compact balance section; balance load na hole fake zero na dekhano.
+- Refresh icon, readable asset rows, ajker sent total ar 100 USDT limit-er progress.
+- Send/Receive quick action, recent order-er short list.
+- 50 USDT/payment ar 100 USDT/day choto summary. Lombা technical explanation Settings-er About & safety-te thakbe.
+
+### Send
+- QR/link input ar Upload QR ekshathe compact section.
+- Receiver preview-e name, currency ar amount clearly grouped.
+- Confirm and pay primary button; request cholakalin loading state ar repeated tap disabled.
+- Original preview ar existing payment checks unchanged.
+
+### Receive
+- Amount ar description-er simple form.
+- Generated QR centered, high-contrast QR surface; link wrap korbe ar Copy action easily accessible thakbe.
+- QR generate kora-ke payment received bole dekhano hobe na.
+
+### Orders
+- Compact list: sent/received icon, amount, date ar status badge.
+- Existing order details ar Query Binance status action details sheet-e.
+- Empty list ar loading-er porishkar state; long ID main list-ke bhangbe na.
+
+### Settings
+- Grouped sections: saved key status, Import from my account, manual keys, account, About & safety.
+- Manual key form compact; secret masked thakbe.
+- Import, save, remove ar sign-out-er existing behavior thakbe.
+- Long security/network explanation expandable information section-e; guruttopurno warning bad deya hobe na.
+
+## 3. Alert, success ar info popup
+
+- Header-er permanent message text tule deya hobe.
+- Success/info: bottom navigation-er upore compact floating popup/snackbar, relevant icon, short message ar dismiss action.
+- Error: clear error popup; long explanation hole readable, dismissible dialog.
+- Unknown payment result ba history sync failure: explicit warning dialog—automatic retry ba abar payment-er shortcut thakbe na.
+- QR image decode error ar copy confirmation-o eki feedback system diye dekhabe.
+- Proti event ekbar dekhabe; eki message porpor ashle-o notun event hishebe dekhabe. Tab bodlale purono popup abar uthbe na.
+- PAID-ke success, PENDING-ke processing/info, FAILED-ke failure hishebe dekhano; uncertain result-ke success bola hobe na.
+
+## 4. Smooth interaction
+
+- Short, subtle fade/slide tab transition; flashy gradient, glow, bouncing card ba heavy animation noy.
+- Consistent spacing, typography, icon size ar button height.
+- Keyboard khulle input/button visible; small phone, large font ar system bars-er sathe clipping na hoy.
+- Android animation setting respect kora; Orders-er jonno lazy list.
+- Loading state layout jump korbe na; slow network-e screen freeze korbe na.
+
+## Ja bodlabe na
+
+- Binance call shudhu phone theke direct HTTPS-e; kono relay/proxy/worker noy.
+- Lovable Cloud-er existing sign-in, key import ar payment history unchanged.
+- 50 USDT per payment, 100 USDT per UTC day, original QR preview ar no automatic payment retry rules unchanged.
+- Binance ID-hin purono unresolved record notun payment block korbe na—existing owner decision thakbe.
+- Web app-er design/deployment, credentials endpoint ar database schema change hobe na.
 
 ## Technical details
-- Secrets already ache: `BINANCE_RELAY_URL`, `BINANCE_RELAY_SECRET`.
-- Change files: `src/lib/binance.server.ts`, `src/lib/binance.server.test.ts`, `AGENTS.md`. Callers (`payments.functions.ts`, `settings.functions.ts`, `binance-webhook.ts`) unchanged — shared helper diye jay.
-- Retry (451 e 3 bar, notun nonce/signature) rakha hobe. Limit logic (`limits.ts`) unchanged.
+
+- Jetpack Compose Material 3 `Scaffold`, `NavigationBar`, `NavigationBarItem`, top bar, snackbar/dialog ar order details sheet use kora.
+- Android theme-e dark/yellow semantic colors, shared typography ar reusable screen controls.
+- `MainActivity.kt`-er presentation separate UI files-e organize kora; supported Compose icons use kora.
+- `AppModel.kt`-e typed one-time feedback event (ID, severity, message) ar consume/dismiss handling; request sequence/payment calculation bodlano noy. Existing message assignments-ke explicit feedback type-e map kora, text-er substring dekhe classification noy.
+- Tab/form state saveable rakha; secrets disk-e UI-state hishebe save noy, existing Keystore storage unchanged.
+- Feedback classification/consumption-er small unit tests ar existing payment/signing tests run kora.
+
+## Verification ar delivery
+
+1. Android unit tests, debug APK compilation ar lint run kora.
+2. Native emulator available hole bottom nav, tab state, keyboard, popup dismissal ar loading check kora; na thakle oi visual checks unverified bole janano.
+3. GitHub Actions-er existing APK workflow diye updated APK delivery; web preview-ke native Android verification bola hobe na.
+4. Phone-e check: shob five tab, key import feedback, invalid QR popup, generated receive QR ar order status dialog. Kono live payment test owner-er confirmation chara kora hobe na.
+
+## Acceptance
+
+Nicher icon navigation shob signed-in screen-e thakbe, upore text tab/permanent yellow alert thakbe na. Success/info/error appropriate popup-e dekhabe. App compact ar consistent hobe, Binance dark/yellow identity thakbe, ar existing payment behavior unchanged thakbe.
