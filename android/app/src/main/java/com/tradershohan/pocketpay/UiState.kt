@@ -1,6 +1,6 @@
 package com.tradershohan.pocketpay
 
-enum class Operation { SIGN_IN, SIGN_UP, SIGN_OUT, SAVE_KEYS, IMPORT_KEYS, REMOVE_KEYS, BALANCE, REFRESH, PREVIEW, PAY, RECEIVE, ORDER }
+enum class Operation { SIGN_IN, SIGN_UP, SIGN_OUT, SAVE_KEYS, IMPORT_KEYS, REMOVE_KEYS, BALANCE, REFRESH, PAY, RECEIVE, ORDER, DELETE, EXPORT, UPDATE_CHECK, UPDATE_DOWNLOAD }
 enum class FeedbackKind { SUCCESS, INFO, ERROR, WARNING }
 data class Feedback(val id: Long, val kind: FeedbackKind, val text: String)
 object UiState {

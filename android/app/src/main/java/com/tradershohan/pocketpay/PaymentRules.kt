@@ -34,6 +34,19 @@ object PaymentRules {
         if (orderId.isBlank()) JournalAction.CLEAR else JournalAction.QUERY
     fun utcStart(now: Instant = Instant.now()): Instant =
         now.atZone(ZoneOffset.UTC).toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant()
+    /** Owner's rule: a sent payment is Paid when Binance answers success, otherwise Failed. It is never Pending. */
+    fun sendStatus(raw: String): String =
+        if (raw.trim().uppercase() in setOf("SUCCESS", "PAID", "COMPLETED")) "PAID" else "FAILED"
+    /** Owner's rule: Paid records stay in history forever; only unpaid ones may be deleted. */
+    fun canDelete(status: String): Boolean = status in setOf("PENDING", "FAILED", "EXPIRED", "CANCELED")
+    /** Receiving has no limit; only the amount format is checked. */
+    fun receiveAmount(text: String): BigDecimal = amount(text)
+    /** Whether typed or pasted text is complete enough to preview automatically. */
+    fun looksLikeQr(raw: String): Boolean {
+        val text = raw.trim()
+        return text.length in 12..2000 && text.none { it.isWhitespace() }
+    }
+    /** Receive requests keep Binance's own state, so they can stay Pending. */
     fun status(raw: String): String = when (raw.uppercase()) {
         "SUCCESS", "PAID", "COMPLETED" -> "PAID"
         "FAILED", "FAIL", "CLOSED", "CANCELED", "CANCELLED", "EXPIRED" -> "FAILED"
@@ -57,4 +70,26 @@ object BinanceSigning {
         )) { "Unsupported Binance API path." }
         return "https://bpay.binanceapi.com$path"
     }
+}
+/** In-app update rules: versions, the release file name and where an APK may be downloaded from. */
+object Updates {
+    const val REPOSITORY = "0mdmiraj1-dev/binance-pay-pocket"
+    const val LATEST_URL = "https://api.github.com/repos/$REPOSITORY/releases/latest"
+    private val hosts = setOf("api.github.com", "github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com")
+    fun parse(version: String): List<Int>? {
+        val parts = version.trim().removePrefix("v").removePrefix("V").split(".")
+        if (parts.size != 3) return null
+        return parts.map { it.toIntOrNull()?.takeIf { n -> n in 0..9999 } ?: return null }
+    }
+    fun isNewer(latest: String, current: String): Boolean {
+        val a = parse(latest) ?: return false
+        val b = parse(current) ?: return false
+        for (i in 0..2) if (a[i] != b[i]) return a[i] > b[i]
+        return false
+    }
+    fun assetName(version: String): String = "pocketpay_v${version.trim().removePrefix("v")}_release.apk"
+    fun allowedDownload(url: String): Boolean = try {
+        val uri = java.net.URI(url)
+        uri.scheme == "https" && uri.host in hosts && uri.userInfo == null && (uri.port == -1 || uri.port == 443)
+    } catch (e: Exception) { false }
 }

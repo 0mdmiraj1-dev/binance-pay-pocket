@@ -3,6 +3,9 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+val pocketVersion = providers.gradleProperty("pocketpayVersion").get()
+val pocketParts = pocketVersion.split(".").map { it.toInt() }
+val keystorePath: String? = System.getenv("POCKETPAY_KEYSTORE_FILE")
 android {
     namespace = "com.tradershohan.pocketpay"
     compileSdk = 35
@@ -10,9 +13,24 @@ android {
         applicationId = "com.tradershohan.pocketpay"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = pocketParts[0] * 10000 + pocketParts[1] * 100 + pocketParts[2]
+        versionName = pocketVersion
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+    signingConfigs {
+        if (keystorePath != null) create("release") {
+            storeFile = file(keystorePath)
+            storePassword = System.getenv("POCKETPAY_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("POCKETPAY_KEY_ALIAS")
+            keyPassword = System.getenv("POCKETPAY_KEY_PASSWORD")
+        }
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            // Without the owner's key (local checks) the build is debug-signed and must not be published.
+            signingConfig = signingConfigs.getByName(if (keystorePath != null) "release" else "debug")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -28,6 +46,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

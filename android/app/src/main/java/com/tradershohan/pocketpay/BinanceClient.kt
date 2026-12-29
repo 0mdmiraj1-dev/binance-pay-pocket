@@ -63,9 +63,9 @@ class BinanceClient(private val credentials: () -> Credentials) {
         val d = post("/binancepay/openapi/user/c2c/confirmPayment", JSONObject()
             .put("checkoutId", qr.checkoutId).put("bizType", qr.bizType)
             .put("currency", "USDT").put("amount", amount))
-        return PaymentResult(d.optString("payOrderId"), PaymentRules.status(d.optString("status")))
+        return PaymentResult(d.optString("payOrderId"), PaymentRules.sendStatus(d.optString("status").ifBlank { "SUCCESS" }))
     }
-    suspend fun query(id: String, bizType: String): String = PaymentRules.status(post(
+    suspend fun query(id: String, bizType: String): String = PaymentRules.sendStatus(post(
         "/binancepay/openapi/user/c2c/queryPaymentStatus",
         JSONObject().put("payOrderId", id).put("bizType", bizType)).optString("status"))
     suspend fun receive(amount: BigDecimal, note: String): ReceiveCode {

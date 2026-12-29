@@ -38,3 +38,6 @@ use the editor.
 - With direct device payments, local payment limits are advisory rather than tamper-proof or atomic across devices; do not claim Cloud records prove Binance settlement.
 - An Android payment record left without a Binance payment ID must never block a new payment: it is cleared and marked failed in Cloud history instead (owner's explicit choice).
 - Keep Android presentation helpers in PocketUi.kt and screens in PocketScreens.kt; use typed feedback events and operation IDs so UI loading/popups do not alter payment sequencing.
+- Android send status is PAID only on a Binance success answer and FAILED otherwise, never PENDING; the row is INITIAL while in flight. PAID rows are undeletable (enforced by the payments DELETE policy). Owner's rule.
+- Android limits apply to sending only; receiving has no limit (owner's rule).
+- Android releases are built by the workflow with the owner's signing key from repository secrets and published as GitHub Releases named by pocketpayVersion; the in-app updater downloads only from allowlisted GitHub hosts, so updates stay installable and untampered.

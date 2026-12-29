@@ -25,6 +25,7 @@ export type Database = {
           usdt_network: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           api_key_enc?: string | null
           binance_id?: string | null
@@ -67,6 +68,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           amount: number
           biz_type?: string | null

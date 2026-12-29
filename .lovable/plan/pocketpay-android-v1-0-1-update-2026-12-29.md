@@ -11,7 +11,7 @@ Android app-ke V1.0.1-e newa: nijer logo ar notun design, app-er bhitor thekei u
 - Receive QR toirir age-o 50/100 limit check hoy.
 - History theke kono record mocha jay na (database-e delete-er onumoti nei).
 - Send page-e alada "Preview" button ache; paste button nei.
-- `Pocket_Pay.zip`-e nirdesh ar 10-ta asset-er nam ache (app-icon, header-dark, header-light, icon 48/192/512/1024, loader, mark, Pocket Pay Logo). Archive-er shesh ongsho missing, tai proti file thik ache kina build-er shurute jachai korte hobe.
+- `Pocket_Pay.zip`-e nirdesh ar 10-ta asset-er nam ache (app-icon, header-dark, header-light, icon 48/192/512/1024, loader, mark, Pocket Pay Logo). Archive-er shesh ongsho missing, kintu 10-ta asset-i puro ar thik ache (checksum mile).
 
 ## 1. APK-er nam ar GitHub Release
 
@@ -29,10 +29,27 @@ Android app-ke V1.0.1-e newa: nijer logo ar notun design, app-er bhitor thekei u
 
 ## 3. Notun design ar brand asset
 
-- Prothome https://onecloud-private-vault.lovable.app (mul reference) ar https://seloku.lovable.app khule rong, font, card, button, list, nav ar spacing-er dhoron tule newa hobe; tarpor sei onujayi Android-er sob screen (Login, Home, Send, Receive, Orders, Settings) abar sajano hobe.
-- Rong ar style oi dui site ar apnar logo theke ashbe; age-r Binance holud theme-er jaygay eta boshbe jodi alada hoy.
-- Zip-er asset: app icon (launcher), header logo (dark/light), mark, ar `loader.svg` — screen loader, button loader ar data loading-e.
-- Age-r niyom thakbe: nicher icon navigation, popup feedback, skeleton, chorano text noy — info button/card.
+Dui reference site khule dekha hoyeche: Vault (`https://1onecloud.com`, test account diye bhitorer Home, Files, Notes, Vault, Settings screen) ar Seloku (`https://seloku.lovable.app`). Vault-i mul reference.
+
+Vault theke ja newa hobe:
+
+- Pray-kalo background, tar upor shamanyo halka card; card-e 1px shukkho border, choto-majhari gol kona, chhaya nei.
+- Proti page-er upore: gol-kona icon tile + boro title + niche choto subtitle (jemon "Settings — Account, appearance and security").
+- Section-er nam choto, boro hater okkhor, faka letter spacing-e (OVERVIEW, QUICK ACTIONS).
+- Settings: upore account card (logo, email, status badge), tarpor ek card-er bhitor list — proti row-te icon tile, title, choto bornona, dan pashe chevron; row tap korle alada sub-page khule. Niche lal outline "Sign out".
+- Quick actions: card-er bhitor outline button, icon + lekha.
+- Nicher navigation: icon + choto label; active tab-er upore choto rong-in dag.
+- Loading-e card-er akar-er skeleton; message upore choto toast (icon + lekha + bondho).
+- Login: majhe logo, "Sign in" title, choto subtitle, label-soho input, pura-chowra button, niche link.
+
+Seloku theke: gol-kona border-ola icon button ar porishkar, faka spacing.
+
+PocketPay-er nijer brand:
+
+- Vault-er nil accent-er jaygay apnar logo-r holud `#ffbf19`; background logo-r `#0d1017`-er kachakachi dark. Font Manrope (logo-r font).
+- Zip-er 10-ta asset-i thik ache (jachai kora): app icon → phone-er launcher icon; `header-dark`/`header-light` → login ar Home-er upore; `mark` → account card ar receipt; `loader.svg` (ghurnto ring-er majhe logo) → screen loader. Button ar data loading-e four-dot loader thakbe.
+- Settings bhag hobe: Binance keys, Limits, Update, About — proti-ta alada sub-page.
+- Age-r niyom thakbe: nicher icon navigation, popup feedback, skeleton, chorano text noy.
 
 ## 4. Send: auto preview ar paste
 
@@ -84,7 +101,8 @@ Receipt-e: logo, Sent/Received, amount, status, receiver/note, payment ID, tarik
 - **Database migration**: `payments`-e DELETE policy `auth.uid() = user_id AND status IN ('PENDING','FAILED','EXPIRED','CANCELED')` ar `GRANT DELETE ... TO authenticated`. Onno kono schema change nei.
 - **History menu**: `combinedClickable` long-press → bottom sheet; receipt `Canvas` → Bitmap (PNG) ar `PdfDocument` (PDF); `MediaStore.Downloads` (API 29+), API 26–28-e app files + share; Share `FileProvider` diye.
 - **Auto preview**: debounce ~500ms, link pattern check, operation ID diye latest-wins; QR decode-er por direct `preview()`.
-- **Assets**: SVG → Android vector drawable, PNG → mipmap/adaptive icon; `FourDots` jaygay loader asset-er animation, animation off hole static.
+- **Assets**: SVG → Android vector drawable, PNG → mipmap/adaptive icon; `loader.svg` screen loader hishebe Compose-e ghurnto arc + mark, animation off hole static; `FourDots` button/data loading-e. Manrope font (OFL license soho) app-e bundle.
+- **Theme**: dark scheme — background `#0d1017`-bhittik, card halka, 1px outline border, primary `#ffbf19`, radius ~12dp; `PageHeader`, `SectionLabel`, `SettingsRow`, top toast helper `PocketUi.kt`-e; Settings sub-page state saveable.
 - **Files**: `PocketUi.kt` (theme/helper), `PocketScreens.kt` (screen), notun `UpdateClient.kt`, `Receipt.kt`; `AppModel.kt`, `PaymentRules.kt`, `CloudClient.kt` (delete), `build.gradle.kts` (version 1.0.1, signing), `AndroidManifest.xml`, `android/README.md`, `AGENTS.md`.
 - **Tests**: send status mapping (SUCCESS→PAID, onno→FAILED, kokhono PENDING noy), receive-e limit nei / send-e ache, delete shudhu Pending/Failed, version compare, release asset nam.
 

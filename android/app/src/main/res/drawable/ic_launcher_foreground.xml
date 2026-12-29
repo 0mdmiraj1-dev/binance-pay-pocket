@@ -1,0 +1,6 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+<group android:translateX="36.230" android:translateY="31.000" android:scaleX="0.06301" android:scaleY="0.06301">
+<path android:pathData="M0 480H200V642Q200 660 186 670L119 722Q100 737 81 722L14 670Q0 660 0 642Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="72" android:startY="585" android:endX="148" android:endY="715"><item android:offset="0" android:color="#FFBD7900"/><item android:offset="1" android:color="#FFFFBF19"/></gradient></aapt:attr></path>
+<path android:fillColor="#FFFFBF19" android:fillType="evenOdd" android:pathData="M0 0H322C458 0 564 111 564 248S458 496 322 496H200L0 630ZM164 152V348H301A98 98 0 0 0 301 152Z"/>
+</group>
+</vector>

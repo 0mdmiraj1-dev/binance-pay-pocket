@@ -2,11 +2,13 @@
 
 Separate Android Studio project alongside the unchanged TanStack web app. Native Android is not a Lovable preview target; APK compilation runs in GitHub Actions or Android Studio. No Capacitor, WebView, Worker, server function, connector, proxy or relay is used for Binance requests.
 
-## Get the APK
+## Get the APK and updates
 
-Open the PR's **Checks → Android APK** or repository **Actions → Android APK**. On a successful run download **pocketpay-android-debug**, extract the ZIP and install `app-debug.apk` on Android 8.0+ (API 26). Allow installation from your file manager when Android prompts. This is a debug-signed personal testing APK, not a production Play Store release. No Binance secrets are needed in Actions.
+Every push to `main` that touches `android/` runs **Actions → Android APK**. It runs the unit tests, builds a release APK signed with the owner's key and, when the version in `android/gradle.properties` (`pocketpayVersion`) has no release yet, publishes a GitHub Release `vX.X.X` with `pocketpay_vX.X.X_release.apk` attached. Raise `pocketpayVersion` to publish the next version.
 
-Manual run: **Actions → Android APK → Run workflow**, select the Android PR branch. Merge the PR to make the workflow available on the default branch. The workflow builds only `android/`; it does not deploy or rewrite the web app.
+The signing key lives only in four repository secrets: `POCKETPAY_KEYSTORE_BASE64`, `POCKETPAY_KEYSTORE_PASSWORD`, `POCKETPAY_KEY_ALIAS`, `POCKETPAY_KEY_PASSWORD`. Without them the workflow refuses to release, because Android only installs an update signed with the same key as the installed app. No Binance secrets are needed in Actions.
+
+On launch the app reads the latest public GitHub Release, offers a newer version, downloads its APK only from GitHub hosts over HTTPS, checks it is PocketPay at that version and opens Android's installer (asking for the "install unknown apps" permission first when needed). A failed update check never blocks the app. Moving from the earlier debug build to v1.0.1 needs one uninstall, because the signature changed; keys can be restored with **Import from my account**.
 
 ## Android Studio / command line
 
@@ -28,9 +30,9 @@ Selected outlined Material icons are vendored with their original Apache-2.0 not
 
 ## Native UI
 
-The signed-in app has a fixed five-tab icon navigation bar, compact Binance dark/yellow screens and contextual info dialogs. Routine success/info/errors appear in dismissible floating messages; unknown payment results and sync warnings use dialogs. Message severity is explicit, and repeated messages are separate one-time events.
+Dark brand theme (#ffbf19 on near-black, Manrope, flat cards with a thin border) using the owner's mark, header and loader artwork. Each page has an icon header; the five tabs sit in a fixed bottom bar with a bar above the active tab; Settings is a list that opens sub-pages (Binance keys, Limits, Update, About). Messages appear as a toast at the top; payment warnings use a dialog. The brand ring loader covers screen loading, four-dot loaders cover buttons and data, and skeletons stand in for data that is loading. Animation respects Android's animator-duration setting.
 
-Four-dot ellipsis loaders are shared across screen restore, active buttons and data loading. Initial account/history/balance data uses layout-shaped skeletons; refresh retains existing data. Animation respects Android's animator-duration setting. Optional explanations are behind info buttons; essential receiver/amount/status details remain visible. Tab form/scroll state is retained, with sensitive manual credentials kept only in memory and cleared when leaving that form or signing out.
+Send previews by itself: an uploaded QR or pasted link at once, typed text after a short pause, and only the latest link's answer is shown. Orders: tap for details, hold for Share, Download as PNG, Download as PDF and Delete.
 
 ## Strict networking boundaries
 
@@ -42,14 +44,14 @@ Four-dot ellipsis loaders are shared across screen restore, active buttons and d
 
 ## Safety and limits
 
-Checks: 50 USDT/payment, 100 USDT/UTC day from paid/pending/initial Cloud records, separately for send and receive; confirmation uses the exact original preview and rejects a changed QR without re-parsing it; USDT only; positive amount with at most two decimals. These are advisory on a user-controlled device, not tamper-proof or an atomic cross-device spending lock. They do not cover spending outside the app. For hard enforcement use Binance's own limits/permissions; no Binance server relay is added.
+Sending: 50 USDT/payment and 100 USDT/UTC day from paid/pending/initial Cloud records; confirmation uses the exact original preview and rejects a changed QR; USDT only; positive amount with at most two decimals. Receiving has no limit. These checks are advisory on a user-controlled device, not tamper-proof or an atomic cross-device lock.
 
-A PENDING Cloud row and encrypted device journal are saved before confirmation. Confirmation is sent once, with no automatic retry. A lost response can have an unknown outcome even if Binance completed it: do not resend. Known payment IDs can be refreshed and synced through Orders. A journal without a payment ID no longer blocks new sends: it is marked failed in Cloud history and cleared so payment can continue (owner's explicit choice). Because of that, a lost response whose payment actually reached Binance can be paid twice — check Binance history before paying again. Reinstalling/switching phones can lose the journal. Cloud records are bookkeeping, not proof of settlement.
+Send status (owner's rule): a row is held as INITIAL (hidden from history, counted in today's total) with an encrypted device journal while Binance answers. Confirmation is sent once, never retried. A success answer makes it PAID and shows the full-screen confirmation; any other answer or error makes it FAILED. A sent payment is never PENDING; only receive requests are. A lost response is therefore saved as Failed even if Binance completed it — check Binance history before paying again. A journal left without a payment ID never blocks a new payment.
+
+History (owner's rule): PAID records can never be deleted; PENDING/FAILED/EXPIRED/CANCELED ones can, permanently. The database policy enforces this, not only the app. Cloud records are bookkeeping, not proof of settlement.
 
 Keys/session tokens use Android Keystore AES-GCM encryption in private non-backed-up preferences, partitioned by Cloud user ID. Sign-out clears session/UI but preserves that user's encrypted keys and pending journal. Remove device keys explicitly in Settings. Secrets are not embedded in APK, repo, logs or CI. Device/memory compromise remains a risk; use dedicated least-privilege keys.
 
 ## Verification
 
-Unit tests also cover popup severity, event consumption and active-action loading. Native visual/keyboard checks require an emulator or the owner's phone; the web preview is not the Kotlin UI.
-
-Unit tests cover 50/100 boundaries, UTC rollover, precision, USDT/preset checks, original-preview binding and changed-QR rejection, unresolved-journal clearing, status normalization, exact HMAC and fixed-host path allowlisting. GitHub Actions must be green before installing. These are not live Binance payment tests; the owner must verify on their Android device with their credentials and authorized network.
+Unit tests cover the send limits, receive having none, UTC rollover, precision, preset checks, original-preview binding, send status never being pending, which records may be deleted, auto-preview readiness, version comparison, the release file name, the update download allowlist, HMAC and the fixed-host allowlist. There is no emulator in the build environment: the native look, update install, receipts and live payments must be checked on the owner's phone.

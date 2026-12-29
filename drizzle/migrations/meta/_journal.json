@@ -29,6 +29,13 @@
       "when": 1795262364683,
       "tag": "0003_binance_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798566307660,
+      "tag": "0004_payments_delete_unpaid",
+      "breakpoints": true
     }
   ]
 }

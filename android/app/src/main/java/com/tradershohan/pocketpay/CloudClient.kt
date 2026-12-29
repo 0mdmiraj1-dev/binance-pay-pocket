@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
 
 data class Session(val access: String, val refresh: String, val userId: String, val expiry: Long)
 data class Order(val id: String, val amount: String, val direction: String, val status: String,
-    val description: String, val created: String, val payOrderId: String, val bizType: String)
+    val description: String, val created: String, val payOrderId: String, val bizType: String, val receiver: String = "")
 /** Cloud Auth + PostgREST, plus the one-time signed-in key import. It never sends Binance requests. */
 class CloudClient(private val store: SecureStore) {
     private val http = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
@@ -106,12 +106,13 @@ class CloudClient(private val store: SecureStore) {
     private fun userId(): String = session?.userId ?: error("Sign in first.")
     suspend fun orders(): List<Order> {
         val a = JSONArray(request("GET","/rest/v1/payments", query = mapOf(
-            "select" to "id,amount,direction,status,description,created_at,pay_order_id,biz_type",
-            "user_id" to "eq.${userId()}", "order" to "created_at.desc", "limit" to "100"), authenticated = true))
+            "select" to "id,amount,direction,status,description,created_at,pay_order_id,biz_type,receiver",
+            "user_id" to "eq.${userId()}", "status" to "neq.INITIAL", "order" to "created_at.desc", "limit" to "100"), authenticated = true))
         return (0 until a.length()).map { i -> val d=a.getJSONObject(i)
             Order(d.getString("id"),d.getString("amount"),d.getString("direction"),d.getString("status"),
                 d.optString("description"),d.getString("created_at"),d.optString("pay_order_id").takeUnless { it == "null" }.orEmpty(),
-                d.optString("biz_type").takeUnless { it == "null" }.orEmpty()) }
+                d.optString("biz_type").takeUnless { it == "null" }.orEmpty(),
+                d.optString("receiver").takeUnless { it == "null" }.orEmpty()) }
     }
     suspend fun usedToday(direction: String): BigDecimal {
         var total=BigDecimal.ZERO; var offset=0
@@ -125,10 +126,10 @@ class CloudClient(private val store: SecureStore) {
             offset+=500
         }
     }
-    suspend fun reserve(amount: BigDecimal, direction: String, note: String, qr: ParsedQr? = null): String {
+    suspend fun reserve(amount: BigDecimal, direction: String, note: String, qr: ParsedQr? = null, status: String = "PENDING"): String {
         val d=JSONObject().put("user_id",userId()).put("merchant_trade_no","A"+java.util.UUID.randomUUID().toString().replace("-",""))
             .put("amount",amount).put("currency","USDT").put("description",note.take(120))
-            .put("direction",direction).put("status","PENDING")
+            .put("direction",direction).put("status",status)
         if(qr!=null) d.put("receiver",qr.payee).put("biz_type",qr.bizType)
         val a=JSONArray(request("POST","/rest/v1/payments",d,authenticated=true,representation=true))
         return a.getJSONObject(0).getString("id")
@@ -138,5 +139,11 @@ class CloudClient(private val store: SecureStore) {
         val a=JSONArray(request("PATCH","/rest/v1/payments",fields,
             mapOf("id" to "eq.$id","user_id" to "eq.${userId()}"),true,true))
         require(a.length()==1) { "Payment history update did not match a record." }
+    }
+    /** The database refuses Paid records, so a refusal leaves nothing deleted. */
+    suspend fun delete(id: String) {
+        val a=JSONArray(request("DELETE","/rest/v1/payments",null,
+            mapOf("id" to "eq.$id","user_id" to "eq.${userId()}"),true,true))
+        require(a.length()==1) { "This record cannot be deleted. Paid records stay in history." }
     }
 }

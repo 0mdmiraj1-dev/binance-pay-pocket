@@ -4,13 +4,13 @@ on:
   pull_request:
     paths: ['android/**', '.github/workflows/android-apk.yml']
   push:
-    branches: [main, android/direct-binance]
+    branches: [main]
     paths: ['android/**', '.github/workflows/android-apk.yml']
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: android-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -33,15 +33,11 @@ jobs:
           gradle-version: '8.9'
       - name: Install Android SDK
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
-      - name: Run unit tests and build debug APK
-        run: gradle --no-daemon --max-workers=2 :app:testDebugUnitTest :app:assembleDebug
-      - name: Upload installable debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: pocketpay-android-debug
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
+      - name: Read version
+        id: version
+        run: echo "name=$(grep '^pocketpayVersion=' gradle.properties | cut -d= -f2)" >> "$GITHUB_OUTPUT"
+      - name: Run unit tests
+        run: gradle --no-daemon --max-workers=2 :app:testDebugUnitTest
       - name: Upload unit test reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -49,3 +45,42 @@ jobs:
           name: android-test-reports
           path: android/app/build/reports/tests/testDebugUnitTest/
           if-no-files-found: ignore
+      # Updates only install over an app signed with the same key, so a release is never built without it.
+      - name: Prepare signing key
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.POCKETPAY_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::POCKETPAY_KEYSTORE_BASE64 is not set; skipping the signed release build."
+          else
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/pocketpay.jks"
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build signed release APK
+        if: steps.signing.outputs.available == 'true'
+        env:
+          POCKETPAY_KEYSTORE_FILE: ${{ runner.temp }}/pocketpay.jks
+          POCKETPAY_KEYSTORE_PASSWORD: ${{ secrets.POCKETPAY_KEYSTORE_PASSWORD }}
+          POCKETPAY_KEY_ALIAS: ${{ secrets.POCKETPAY_KEY_ALIAS }}
+          POCKETPAY_KEY_PASSWORD: ${{ secrets.POCKETPAY_KEY_PASSWORD }}
+        run: |
+          gradle --no-daemon --max-workers=2 :app:assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/pocketpay_v${{ steps.version.outputs.name }}_release.apk"
+      - name: Publish GitHub release
+        if: steps.signing.outputs.available == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.name }}
+        run: |
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "Release v$VERSION already exists; raise pocketpayVersion in android/gradle.properties to publish a new one."
+          else
+            gh release create "v$VERSION" "$RUNNER_TEMP/pocketpay_v${VERSION}_release.apk" --title "PocketPay v$VERSION" --notes "PocketPay Android v$VERSION" --target "$GITHUB_SHA"
+          fi
+      - name: Fail when the signing key is missing on main
+        if: steps.signing.outputs.available != 'true' && github.event_name != 'pull_request'
+        run: |
+          echo "::error::Add the POCKETPAY_KEYSTORE_BASE64, POCKETPAY_KEYSTORE_PASSWORD, POCKETPAY_KEY_ALIAS and POCKETPAY_KEY_PASSWORD repository secrets."
+          exit 1
