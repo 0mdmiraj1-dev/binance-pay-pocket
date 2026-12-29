@@ -24,6 +24,14 @@ gradle --no-daemon --max-workers=2 :app:testDebugUnitTest :app:assembleDebug
 3. Load Funding balance; paste a QR/link or upload its image, preview the receiver, then confirm the amount. Receive uses the Agent Pay `createReceive` endpoint, not merchant order creation.
 4. Orders uses the existing `payments` table with your auth token and owner-only policies. Send status refresh calls Binance from the phone. Receive QR creation is recorded as PENDING; incoming settlement is not automatically verified.
 
+Selected outlined Material icons are vendored with their original Apache-2.0 notices and `ICONS-LICENSE.txt`, avoiding the full extended-icon dependency in the APK.
+
+## Native UI
+
+The signed-in app has a fixed five-tab icon navigation bar, compact Binance dark/yellow screens and contextual info dialogs. Routine success/info/errors appear in dismissible floating messages; unknown payment results and sync warnings use dialogs. Message severity is explicit, and repeated messages are separate one-time events.
+
+Four-dot ellipsis loaders are shared across screen restore, active buttons and data loading. Initial account/history/balance data uses layout-shaped skeletons; refresh retains existing data. Animation respects Android's animator-duration setting. Optional explanations are behind info buttons; essential receiver/amount/status details remain visible. Tab form/scroll state is retained, with sensitive manual credentials kept only in memory and cleared when leaving that form or signing out.
+
 ## Strict networking boundaries
 
 - Pay C2C: `https://bpay.binanceapi.com/binancepay/openapi/user/c2c/{parseQr,confirmPayment,queryPaymentStatus,createReceive}`. Exact JSON signed locally using HMAC-SHA512 and timestamp/nonce/newlines.
@@ -41,5 +49,7 @@ A PENDING Cloud row and encrypted device journal are saved before confirmation. 
 Keys/session tokens use Android Keystore AES-GCM encryption in private non-backed-up preferences, partitioned by Cloud user ID. Sign-out clears session/UI but preserves that user's encrypted keys and pending journal. Remove device keys explicitly in Settings. Secrets are not embedded in APK, repo, logs or CI. Device/memory compromise remains a risk; use dedicated least-privilege keys.
 
 ## Verification
+
+Unit tests also cover popup severity, event consumption and active-action loading. Native visual/keyboard checks require an emulator or the owner's phone; the web preview is not the Kotlin UI.
 
 Unit tests cover 50/100 boundaries, UTC rollover, precision, USDT/preset checks, original-preview binding and changed-QR rejection, unresolved-journal clearing, status normalization, exact HMAC and fixed-host path allowlisting. GitHub Actions must be green before installing. These are not live Binance payment tests; the owner must verify on their Android device with their credentials and authorized network.

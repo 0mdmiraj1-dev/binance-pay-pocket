@@ -37,3 +37,4 @@ use the editor.
 - Android credentials and auth sessions are stored in Android Keystore-encrypted private storage and never in CI; the phone never uploads keys, and may only download the owner's saved web keys through /api/public/android-credentials (bearer sign-in token verified in the handler, no CORS, no-store), because the owner chose account import.
 - With direct device payments, local payment limits are advisory rather than tamper-proof or atomic across devices; do not claim Cloud records prove Binance settlement.
 - An Android payment record left without a Binance payment ID must never block a new payment: it is cleared and marked failed in Cloud history instead (owner's explicit choice).
+- Keep Android presentation helpers in PocketUi.kt and screens in PocketScreens.kt; use typed feedback events and operation IDs so UI loading/popups do not alter payment sequencing.
