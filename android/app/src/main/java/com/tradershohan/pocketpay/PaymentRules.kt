@@ -34,9 +34,17 @@ object PaymentRules {
         if (orderId.isBlank()) JournalAction.CLEAR else JournalAction.QUERY
     fun utcStart(now: Instant = Instant.now()): Instant =
         now.atZone(ZoneOffset.UTC).toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant()
-    /** Owner's rule: a sent payment is Paid when Binance answers success, otherwise Failed. It is never Pending. */
-    fun sendStatus(raw: String): String =
-        if (raw.trim().uppercase() in setOf("SUCCESS", "PAID", "COMPLETED")) "PAID" else "FAILED"
+    /**
+     * Owner's rule: Paid on a success answer, Failed only when Binance says it failed.
+     * Anything else means Binance is still processing and must be checked again, never treated as failed.
+     */
+    fun sendOutcome(raw: String): String = when (raw.trim().uppercase()) {
+        "SUCCESS", "PAID", "COMPLETED" -> "PAID"
+        "FAILED", "FAIL", "CLOSED", "CANCELED", "CANCELLED", "EXPIRED" -> "FAILED"
+        else -> "PROCESSING"
+    }
+    /** Waits between status checks of a processing payment: every 5s for 30s, then every 10s, 120s in total. */
+    fun pollDelays(): List<Long> = List(6) { 5_000L } + List(9) { 10_000L }
     /** Owner's rule: Paid records stay in history forever; only unpaid ones may be deleted. */
     fun canDelete(status: String): Boolean = status in setOf("PENDING", "FAILED", "EXPIRED", "CANCELED")
     /** Receiving has no limit; only the amount format is checked. */

@@ -116,6 +116,28 @@ private enum class Tab(val title: String,val icon: ImageVector) {
         }
     }
 }
+/** Shown while Binance is still working on a payment it accepted; turns into the success screen when paid. */
+@Composable private fun ProcessingScreen(info: PaidInfo,hide: ()->Unit) {
+    BackHandler(onBack=hide)
+    Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
+        Column(Modifier.fillMaxSize().systemBarsPadding().padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+            Spacer(Modifier.weight(1f))
+            BrandLoader("Processing payment")
+            Spacer(Modifier.height(24.dp))
+            Text("Processing payment",style=MaterialTheme.typography.titleMedium,color=MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.height(8.dp))
+            Text("${info.amount} USDT",style=MaterialTheme.typography.displaySmall,textAlign=TextAlign.Center)
+            Spacer(Modifier.height(28.dp))
+            Panel {
+                DetailRow("To",info.receiver.ifBlank { "Binance user" })
+                if(info.orderId.isNotBlank()) DetailRow("Payment ID",info.orderId)
+                DetailRow("Status","Checking with Binance")
+            }
+            Spacer(Modifier.weight(1.4f))
+            OutlinedButton(onClick=hide,modifier=Modifier.fillMaxWidth().height(52.dp),shape=MaterialTheme.shapes.small,border=border()) { Text("Continue in background") }
+        }
+    }
+}
 @Composable private fun PocketPay(model: AppModel=viewModel()) {
     val context=LocalContext.current
     val animate=motionEnabled()
@@ -167,10 +189,15 @@ private enum class Tab(val title: String,val icon: ImageVector) {
         if(event!=null && modal) PocketDialog(Icons.Outlined.Warning,"Please check",event.text,"Got it",
             onConfirm={model.dismissFeedback(event.id)},onDismiss={model.dismissFeedback(event.id)})
     }
-    AnimatedVisibility(model.paid!=null,enter=if(animate) fadeIn(tween(180)) else EnterTransition.None,exit=if(animate) fadeOut(tween(140)) else ExitTransition.None) {
-        var shown by remember { mutableStateOf(model.paid) }
-        model.paid?.let { shown=it }
-        shown?.let { PaidScreen(it,animate,model::dismissPaid) }
+    val paidNow=model.paid
+    val processingNow=model.processing.takeIf { !model.processingHidden }
+    AnimatedVisibility(paidNow!=null || processingNow!=null,enter=if(animate) fadeIn(tween(180)) else EnterTransition.None,exit=if(animate) fadeOut(tween(140)) else ExitTransition.None) {
+        var lastPaid by remember { mutableStateOf(paidNow) }
+        var lastProcessing by remember { mutableStateOf(processingNow) }
+        if(paidNow!=null) lastPaid=paidNow else if(processingNow!=null) { lastProcessing=processingNow; lastPaid=null }
+        val shownPaid=lastPaid; val shownProcessing=lastProcessing
+        if(shownPaid!=null) PaidScreen(shownPaid,animate,model::dismissPaid)
+        else if(shownProcessing!=null) ProcessingScreen(shownProcessing,model::hideProcessing)
     }
     val release=model.release
     val downloading=model.activeOperation==Operation.UPDATE_DOWNLOAD

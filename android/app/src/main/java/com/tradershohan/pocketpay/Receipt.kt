@@ -22,7 +22,7 @@ object Receipts {
     private const val H = 1500
     fun title(order: Order) = if (order.direction == "send") "Sent" else "Received"
     fun statusLabel(order: Order) = when (order.status) {
-        "PAID" -> "Paid"; "PENDING" -> "Pending"; "FAILED" -> "Failed"
+        "PAID" -> "Paid"; "PENDING" -> "Pending"; "FAILED" -> "Failed"; "INITIAL" -> "Processing"
         else -> order.status.lowercase().replaceFirstChar { it.uppercase() }
     }
     fun time(order: Order) = order.created.take(19).replace("T", " ") + " UTC"
@@ -43,7 +43,7 @@ object Receipts {
         val muted = 0xFF8F98A8.toInt()
         canvas.drawText(title(order), center, 380f, paint(40f, muted, 600).apply { textAlign = Paint.Align.CENTER })
         canvas.drawText("${order.amount} USDT", center, 500f, paint(96f, 0xFFF9F9F7.toInt(), 800).apply { textAlign = Paint.Align.CENTER })
-        val statusColor = when (order.status) { "PAID" -> 0xFF2EBD85.toInt(); "PENDING" -> 0xFFFFBF19.toInt(); else -> 0xFFF2616B.toInt() }
+        val statusColor = when (order.status) { "PAID" -> 0xFF2EBD85.toInt(); "PENDING", "INITIAL" -> 0xFFFFBF19.toInt(); else -> 0xFFF2616B.toInt() }
         canvas.drawText(statusLabel(order), center, 580f, paint(40f, statusColor, 700).apply { textAlign = Paint.Align.CENTER })
         canvas.drawLine(120f, 660f, W - 120f, 660f, line)
         var y = 750f

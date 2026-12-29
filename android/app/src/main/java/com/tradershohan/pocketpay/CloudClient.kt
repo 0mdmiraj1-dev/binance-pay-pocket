@@ -107,7 +107,7 @@ class CloudClient(private val store: SecureStore) {
     suspend fun orders(): List<Order> {
         val a = JSONArray(request("GET","/rest/v1/payments", query = mapOf(
             "select" to "id,amount,direction,status,description,created_at,pay_order_id,biz_type,receiver",
-            "user_id" to "eq.${userId()}", "status" to "neq.INITIAL", "order" to "created_at.desc", "limit" to "100"), authenticated = true))
+            "user_id" to "eq.${userId()}", "order" to "created_at.desc", "limit" to "100"), authenticated = true))
         return (0 until a.length()).map { i -> val d=a.getJSONObject(i)
             Order(d.getString("id"),d.getString("amount"),d.getString("direction"),d.getString("status"),
                 d.optString("description"),d.getString("created_at"),d.optString("pay_order_id").takeUnless { it == "null" }.orEmpty(),

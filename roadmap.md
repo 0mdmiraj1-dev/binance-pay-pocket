@@ -1,5 +1,5 @@
 # Current work
 
-- Done: Android V1.0.1 source — brand design, auto preview, paid/failed send status with full-screen success, order hold menu (share, PNG, PDF, delete), receive without limit, in-app updater, signed release workflow, delete policy for unpaid records.
-- Waiting on owner: add the four POCKETPAY_* signing secrets to the GitHub repository (files are in Files > pocketpay-signing) so the workflow can publish v1.0.1.
-- Waiting on owner: check the new look, update install, receipts and live payments on the phone; there is no Android emulator here.
+- Done: Android v1.0.1 published as a GitHub Release (brand design, auto preview, order hold menu, receive without limit, in-app updater).
+- Done: v1.0.2 source — a payment Binance is still processing waits on a loader and is re-checked (5s then 10s steps, 120s) instead of being saved as Failed.
+- Waiting on owner: check a small live payment, the update install and receipts on the phone; there is no Android emulator here.

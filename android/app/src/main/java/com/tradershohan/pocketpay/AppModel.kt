@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
@@ -47,6 +48,8 @@ class AppModel(application: Application): AndroidViewModel(application) {
     var hasKeys by mutableStateOf(false); private set
     var sentToday by mutableStateOf("0.00"); private set
     var paid by mutableStateOf<PaidInfo?>(null); private set
+    var processing by mutableStateOf<PaidInfo?>(null); private set
+    var processingHidden by mutableStateOf(false); private set
     var release by mutableStateOf<Release?>(null); private set
     var downloadProgress by mutableStateOf(0f); private set
     var updateFile by mutableStateOf<File?>(null); private set
@@ -54,7 +57,7 @@ class AppModel(application: Application): AndroidViewModel(application) {
     private var parsedRaw=""
     private var previewJob: Job?=null
     init { viewModelScope.launch {
-        try { signedIn=cloud.restore(); if(signedIn) { hasKeys=creds().apiKey.isNotBlank(); reload() } }
+        try { signedIn=cloud.restore(); if(signedIn) { hasKeys=creds().apiKey.isNotBlank(); reload(); runCatching { syncJournal(); recheck() } } }
         catch(e: Exception) { cloud.clearSession(); signedIn=false; notify(e.message ?: "Sign in again.", FeedbackKind.ERROR) }
         finally { ready=true }
         // A failed update check must never get in the way of the app.
@@ -84,7 +87,7 @@ class AppModel(application: Application): AndroidViewModel(application) {
     fun logout()=action(Operation.SIGN_OUT) {
         try { cloud.logout() } finally {
             signedIn=false; hasKeys=false; orders=emptyList(); assets=emptyList(); balanceLoaded=false; historyLoaded=false; feedback=emptyList()
-            clearPreview(); received=null; sentToday="0.00"; paid=null
+            clearPreview(); received=null; sentToday="0.00"; paid=null; processing=null
         }
     }
     fun saveKeys(apiKey: String,secret: String)=action(Operation.SAVE_KEYS) {
@@ -102,7 +105,22 @@ class AppModel(application: Application): AndroidViewModel(application) {
     }
     fun removeKeys()=action(Operation.REMOVE_KEYS) { store.remove("keys:${uid()}"); hasKeys=false; assets=emptyList(); balanceLoaded=false; clearPreview(); notify("Device keys removed.", FeedbackKind.INFO) }
     fun balance()=action(Operation.BALANCE) { assets=binance.balance(); balanceLoaded=true }
-    fun refresh()=action(Operation.REFRESH) { syncJournal(); reload() }
+    fun refresh()=action(Operation.REFRESH) { syncJournal(); reload(); recheck() }
+    /** Asks Binance again about recent sent payments that are still processing, or were marked failed too early. */
+    private suspend fun recheck() {
+        if(!hasKeys) return
+        val since=java.time.Instant.now().minusSeconds(24*3600)
+        val pending=orders.filter { o -> o.direction=="send" && o.payOrderId.isNotBlank() && (o.status=="INITIAL" || o.status=="FAILED") &&
+            runCatching { java.time.OffsetDateTime.parse(o.created).toInstant().isAfter(since) }.getOrDefault(false) }.take(10)
+        var changed=false
+        for(order in pending) {
+            val outcome=runCatching { binance.query(order.payOrderId,order.bizType) }.getOrDefault("PROCESSING")
+            if(outcome=="PAID" || (outcome=="FAILED" && order.status=="INITIAL")) {
+                if(runCatching { cloud.update(order.id,JSONObject().put("status",outcome)) }.isSuccess) changed=true
+            }
+        }
+        if(changed) reload()
+    }
 
     fun clearPreview() { previewJob?.cancel(); previewJob=null; previewing=false; parsed=null; parsedRaw=""; previewError=null }
     fun isPreviewOf(raw: String)=parsed!=null && parsedRaw==raw.trim()
@@ -138,8 +156,10 @@ class AppModel(application: Application): AndroidViewModel(application) {
             store.remove(journalName())
             return
         }
-        val status=binance.query(orderId,d.getString("bizType"))
-        cloud.update(id,JSONObject().put("pay_order_id",orderId).put("status",status))
+        // Binance has the payment: save its ID so later checks can settle it. Still processing keeps the record as it is.
+        val outcome=runCatching { binance.query(orderId,d.getString("bizType")) }.getOrDefault("PROCESSING")
+        val fields=JSONObject().put("pay_order_id",orderId); if(outcome!="PROCESSING") fields.put("status",outcome)
+        cloud.update(id,fields)
         store.remove(journalName())
     }
     fun pay(raw: String,amountText: String)=action(Operation.PAY) {
@@ -148,7 +168,7 @@ class AppModel(application: Application): AndroidViewModel(application) {
         val amount=PaymentRules.amount(amountText)
         PaymentRules.checkQr(qr.currency,amount,qr.preset)
         PaymentRules.check(amount,cloud.usedToday("send"))
-        // Held as INITIAL while Binance answers: hidden from history, still counted in today's limit.
+        // Held as INITIAL (shown as Processing) while Binance works on it; still counted in today's limit.
         val id=cloud.reserve(amount,"send",qr.description,qr,"INITIAL")
         val journal=JSONObject().put("id",id).put("bizType",qr.bizType)
         store.write(journalName(),journal.toString())
@@ -159,16 +179,48 @@ class AppModel(application: Application): AndroidViewModel(application) {
             notify("Payment failed. ${e.message.orEmpty()} No retry was made — if money left your wallet, check Binance history before paying again.", FeedbackKind.WARNING)
             return@action
         }
-        journal.put("orderId",result.orderId).put("status",result.status)
+        // Without a payment ID a processing answer can never be checked again, so it cannot stay open.
+        val outcome=if(result.status=="PROCESSING" && result.orderId.isBlank()) "FAILED" else result.status
+        journal.put("orderId",result.orderId).put("status",outcome)
         store.write(journalName(),journal.toString())
         runCatching {
-            val fields=JSONObject().put("status",result.status); if(result.orderId.isNotBlank()) fields.put("pay_order_id",result.orderId)
+            val fields=JSONObject(); if(outcome!="PROCESSING") fields.put("status",outcome)
+            if(result.orderId.isNotBlank()) fields.put("pay_order_id",result.orderId)
             cloud.update(id,fields); store.remove(journalName())
         }
         clearPreview(); runCatching { reload() }
-        if(result.status=="PAID") paid=PaidInfo(amount.toPlainString(),qr.payee,result.orderId,java.time.Instant.now().toString())
-        else notify("Binance did not complete this payment. It is saved as Failed.", FeedbackKind.ERROR)
+        val info=PaidInfo(amount.toPlainString(),qr.payee,result.orderId,java.time.Instant.now().toString())
+        when(outcome) {
+            "PAID" -> paid=info
+            "PROCESSING" -> watch(id,result.orderId,qr.bizType,info)
+            else -> notify(if(result.status=="PROCESSING") "Binance gave no payment ID, so this payment is saved as Failed. Check Binance history before paying again."
+                else "Binance did not complete this payment. It is saved as Failed.", if(result.status=="PROCESSING") FeedbackKind.WARNING else FeedbackKind.ERROR)
+        }
     }
+    /** Keeps asking Binance for the result of a processing payment. Only reads status; the payment is never sent again. */
+    private fun watch(id: String,orderId: String,bizType: String,info: PaidInfo) {
+        val owner=uid()
+        processing=info; processingHidden=false
+        viewModelScope.launch {
+            var outcome="PROCESSING"
+            for(wait in PaymentRules.pollDelays()) {
+                delay(wait)
+                if(cloud.session?.userId!=owner) return@launch
+                outcome=runCatching { binance.query(orderId,bizType) }.getOrDefault("PROCESSING")
+                if(outcome!="PROCESSING") break
+            }
+            if(cloud.session?.userId!=owner) return@launch
+            if(outcome!="PROCESSING") runCatching { cloud.update(id,JSONObject().put("status",outcome)) }
+            runCatching { reload() }
+            if(processing===info) processing=null
+            when(outcome) {
+                "PAID" -> paid=info.copy(time=java.time.Instant.now().toString())
+                "FAILED" -> notify("Binance reports this ${info.amount} USDT payment as failed.", FeedbackKind.ERROR)
+                else -> notify("Still processing — check Orders shortly.", FeedbackKind.INFO)
+            }
+        }
+    }
+    fun hideProcessing() { processingHidden=true }
     fun dismissPaid() { paid=null }
     fun createReceive(amountText: String,note: String)=action(Operation.RECEIVE) {
         val amount=PaymentRules.receiveAmount(amountText)
@@ -183,9 +235,10 @@ class AppModel(application: Application): AndroidViewModel(application) {
     }
     fun refreshOrder(order: Order)=action(Operation.ORDER) {
         require(order.direction=="send" && order.payOrderId.isNotBlank()) { "Only sent payments with a Binance payment ID can be checked." }
-        val status=binance.query(order.payOrderId,order.bizType)
-        cloud.update(order.id,JSONObject().put("status",status)); reload()
-        notify(if(status=="PAID") "Binance confirms this payment is paid." else "Binance reports this payment as failed.", UiState.paymentKind(status))
+        val outcome=binance.query(order.payOrderId,order.bizType)
+        if(outcome=="PROCESSING") { notify("Binance is still processing this payment."); return@action }
+        cloud.update(order.id,JSONObject().put("status",outcome)); reload()
+        notify(if(outcome=="PAID") "Binance confirms this payment is paid." else "Binance reports this payment as failed.", UiState.paymentKind(outcome))
     }
     fun deleteOrder(order: Order)=action(Operation.DELETE) {
         require(PaymentRules.canDelete(order.status)) { "Paid records stay in history and cannot be deleted." }

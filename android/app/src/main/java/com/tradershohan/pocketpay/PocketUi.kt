@@ -269,7 +269,7 @@ private val PocketType = Typography(
         FeedbackKind.ERROR -> MaterialTheme.colorScheme.error
         else -> MaterialTheme.colorScheme.primary
     }
-    Badge(status.lowercase().replaceFirstChar { it.uppercase() },color)
+    Badge(if(status=="INITIAL") "Processing" else status.lowercase().replaceFirstChar { it.uppercase() },color)
 }
 @Composable fun Money(text: String,large: Boolean=false) {
     Text(text,style=if(large) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleSmall,maxLines=1)

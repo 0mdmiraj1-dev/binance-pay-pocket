@@ -14,9 +14,16 @@ class PaymentRulesTest {
     @Test fun onlyUsdtSupported() { assertThrows(IllegalArgumentException::class.java) { PaymentRules.checkQr("BTC",BigDecimal("1"),null) } }
     @Test fun receiveRequestCanStayPending() { assertEquals("PENDING",PaymentRules.status("PROCESSING")) }
     @Test fun successMeansPaid() { assertEquals("PAID",PaymentRules.status("SUCCESS")) }
-    @Test fun sentPaymentIsPaidOnSuccess() { assertEquals("PAID",PaymentRules.sendStatus("SUCCESS")) }
-    @Test fun sentPaymentIsNeverPending() {
-        for(raw in listOf("PROCESSING","PENDING","INITIAL","UNKNOWN","","FAILED")) assertEquals("FAILED",PaymentRules.sendStatus(raw))
+    @Test fun sentPaymentIsPaidOnSuccess() { assertEquals("PAID",PaymentRules.sendOutcome("SUCCESS")) }
+    @Test fun processingIsNeverFailed() {
+        for(raw in listOf("PROCESSING","PENDING","INITIAL","UNKNOWN","")) assertEquals("PROCESSING",PaymentRules.sendOutcome(raw))
+    }
+    @Test fun onlyAnExplicitFailureIsFailed() {
+        for(raw in listOf("FAILED","FAIL","CLOSED","CANCELED","EXPIRED")) assertEquals("FAILED",PaymentRules.sendOutcome(raw))
+    }
+    @Test fun processingIsCheckedForTwoMinutes() {
+        val waits=PaymentRules.pollDelays()
+        assertEquals(120_000L,waits.sum()); assertEquals(5_000L,waits.first()); assertTrue(waits.all { it==5_000L || it==10_000L })
     }
     @Test fun receivingHasNoLimit() { assertEquals(BigDecimal("5000.00"),PaymentRules.receiveAmount("5000")) }
     @Test fun sendingStillLimitedToFifty() { assertThrows(IllegalArgumentException::class.java) { PaymentRules.check(BigDecimal("5000"),BigDecimal.ZERO) } }
