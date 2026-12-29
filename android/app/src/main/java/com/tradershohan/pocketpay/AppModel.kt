@@ -80,7 +80,12 @@ class AppModel(application: Application): AndroidViewModel(application) {
         val d=JSONObject(raw)
         val id=d.getString("id")
         val orderId=d.optString("orderId")
-        if(orderId.isBlank()) error("An earlier payment has an unknown result. Do not pay again. Check Binance payment history before resolving this record.")
+        if(PaymentRules.journalAction(orderId)==PaymentRules.JournalAction.CLEAR) {
+            runCatching { cloud.update(id,JSONObject().put("status","FAILED")) }
+            store.remove(journalName())
+            message="Earlier unresolved payment record cleared; you can pay again."
+            return
+        }
         val status=binance.query(orderId,d.getString("bizType"))
         cloud.update(id,JSONObject().put("pay_order_id",orderId).put("status",status))
         store.remove(journalName())

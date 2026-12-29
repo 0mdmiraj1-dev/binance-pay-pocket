@@ -9,3 +9,4 @@
 - Waiting on owner: publish the web app so the import endpoint is live, then install the new APK from GitHub Actions.
 - Done: Android Send confirms the original QR preview without a second parse; all 18 Android tests pass and the updated APK compiles.
 - Waiting on owner: install the updated GitHub Actions APK and check a small payment on the phone; live Binance settlement has not been tested here.
+- Done: an unresolved Android payment record no longer blocks new payments; it is cleared and marked failed in Cloud history instead.

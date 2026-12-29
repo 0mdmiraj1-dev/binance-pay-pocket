@@ -28,6 +28,10 @@ object PaymentRules {
         require(preview != null && previewRaw == raw.trim()) { "Preview the current QR first." }
         return preview
     }
+    enum class JournalAction { CLEAR, QUERY }
+    /** Owner's choice: an earlier record with no Binance payment ID must never block a new payment. */
+    fun journalAction(orderId: String): JournalAction =
+        if (orderId.isBlank()) JournalAction.CLEAR else JournalAction.QUERY
     fun utcStart(now: Instant = Instant.now()): Instant =
         now.atZone(ZoneOffset.UTC).toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant()
     fun status(raw: String): String = when (raw.uppercase()) {

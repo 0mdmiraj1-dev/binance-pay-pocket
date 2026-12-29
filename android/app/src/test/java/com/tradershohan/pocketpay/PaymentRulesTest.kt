@@ -24,4 +24,10 @@ class PaymentRulesTest {
         val preview=ParsedQr("checkout-1","C2C_QR_CODE","User-1a85f95e","USDT",null,"")
         assertThrows(IllegalArgumentException::class.java) { PaymentRules.previewForPayment("new-qr","old-qr",preview) }
     }
+    @Test fun unresolvedJournalNeverBlocksPayment() {
+        assertEquals(PaymentRules.JournalAction.CLEAR,PaymentRules.journalAction(""))
+    }
+    @Test fun knownOrderIsQueriedBeforePaying() {
+        assertEquals(PaymentRules.JournalAction.QUERY,PaymentRules.journalAction("123456789"))
+    }
 }
